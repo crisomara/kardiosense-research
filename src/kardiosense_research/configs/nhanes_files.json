@@ -1,0 +1,232 @@
+{
+ "_comment": [
+  "SHA-256 and size of the NHANES and Linked Mortality files the structured fit reads, as downloaded",
+  "from CDC on 30 Nov 2026. CDC sometimes re-releases a file; a mismatch is reported as a warning."
+ ],
+ "files": {
+  "1999_2000/DEMO.xpt": {
+   "sha256": "a17bd1ebfd6007b8dc93f16259cb090678eb6c467a39363b7e932bba15febf89",
+   "bytes": 11500560
+  },
+  "1999_2000/BPX.xpt": {
+   "sha256": "ab99dc870f4d5fbec80642ad4b72bde73cb50d0ae630f01c9e74de5a309759f4",
+   "bytes": 2232640
+  },
+  "1999_2000/BMX.xpt": {
+   "sha256": "6b9bc4d998c0004fc42b213cc7f5bf347df937707f46d6d25fab926723a60500",
+   "bytes": 2827840
+  },
+  "1999_2000/DIQ.xpt": {
+   "sha256": "85f1816a9d1809290012c2e58741f266ef811a63e51f75f7856538593c89cf7d",
+   "bytes": 1294240
+  },
+  "1999_2000/SMQ.xpt": {
+   "sha256": "fb1505ea08e310a5cb703ccae0e220aede3da812674e9e53f832fe76e31c2ce3",
+   "bytes": 1733760
+  },
+  "1999_2000/MCQ.xpt": {
+   "sha256": "3bf45a296282a80baa23b4651c655cf422a235a08a142aa2ab5dd7ca963a2e5a",
+   "bytes": 12706880
+  },
+  "2001_2002/DEMO_B.xpt": {
+   "sha256": "6458dc2307cee244ab6ba26f70ec78c7b842ffc68e668bc43f0ab6b9737937d9",
+   "bytes": 3273520
+  },
+  "2001_2002/BPX_B.xpt": {
+   "sha256": "d4214e708ccd12816a00e681f310e1e0eca14ac933c3b1cab21b1e000b871ad8",
+   "bytes": 2519440
+  },
+  "2001_2002/BMX_B.xpt": {
+   "sha256": "55715d4387960f88e48a2adf44da0b270a83290b1edf7c8e4ecc0eb2c29c59cf",
+   "bytes": 2183680
+  },
+  "2001_2002/DIQ_B.xpt": {
+   "sha256": "795aece6fa9a755744a4c1171cfce827fc3798ac4a4a04c894facac8176efb61",
+   "bytes": 1427040
+  },
+  "2001_2002/SMQ_B.xpt": {
+   "sha256": "179d7ad46de9478824d475de0e6425f474b34dd4798066a552acd31b89f07fde",
+   "bytes": 2073680
+  },
+  "2001_2002/MCQ_B.xpt": {
+   "sha256": "6e31c8d78e1ab0d1aaa8f012411641d6b51bc9601c2237d999d0acdddd04de01",
+   "bytes": 12417920
+  },
+  "2003_2004/DEMO_C.xpt": {
+   "sha256": "2a2fdb88263337bfa06f0516bfb419631595f0a0ee88fb96069bed13d1857c6f",
+   "bytes": 3569840
+  },
+  "2003_2004/BPX_C.xpt": {
+   "sha256": "4df5a7dbd9e3b882b34ad516e80d09abbd0688a46d011711e7f9cdecf53ece36",
+   "bytes": 2319280
+  },
+  "2003_2004/BMX_C.xpt": {
+   "sha256": "b3d3e431b5964ea8b5807035044322fcf32f3878d814d4a844204e51c793f090",
+   "bytes": 2551120
+  },
+  "2003_2004/DIQ_C.xpt": {
+   "sha256": "e64a1db590d733c812359abb0da6fdc3f20860ec3f89aec24442df994e90befe",
+   "bytes": 1314880
+  },
+  "2003_2004/SMQ_C.xpt": {
+   "sha256": "fbfe1e4b286ab43fdc3fd84c3830bb241b8b5ca84b3ab5902b8808e4136efc2c",
+   "bytes": 1932320
+  },
+  "2003_2004/MCQ_C.xpt": {
+   "sha256": "42487737067c5dbdf533bb91b5f752d1fff1dfa9eed91c7ae54ab5e49b65b019",
+   "bytes": 11904960
+  },
+  "2005_2006/DEMO_D.xpt": {
+   "sha256": "bf9cc79cce501b2fbe5aa8d5b403b618548d02d4aefeb528335cdd9f4c40a3af",
+   "bytes": 3566560
+  },
+  "2005_2006/BPX_D.xpt": {
+   "sha256": "aed2f33909986e1ff0e3d58ad35795741ee90b1d146420ccbc4c5fff9436c0e9",
+   "bytes": 2233440
+  },
+  "2005_2006/BMX_D.xpt": {
+   "sha256": "a52909be94cf825ba8a65477a9528603576fd5fbf3abadd72549a3f15c88566e",
+   "bytes": 2153760
+  },
+  "2005_2006/DIQ_D.xpt": {
+   "sha256": "ac81ed56d09aadbe12df39c6991d9f4d9cfa04211aee4d103d38c981390b826e",
+   "bytes": 2834560
+  },
+  "2005_2006/SMQ_D.xpt": {
+   "sha256": "ef82433aca1a36ba2310a624ccdbaf195e2a258a88af0f284ef2a58d36be3011",
+   "bytes": 2578880
+  },
+  "2005_2006/MCQ_D.xpt": {
+   "sha256": "12bf5f557c97284e096a8cd8aefbc8e3ab9f12a410c2f50474c4dfddd2ebf6f4",
+   "bytes": 7006480
+  },
+  "2007_2008/DEMO_E.xpt": {
+   "sha256": "02b8e97703d04bc99769c751881bece51ac9ba68cf18a2992a45d3bdfb856147",
+   "bytes": 3498080
+  },
+  "2007_2008/BPX_E.xpt": {
+   "sha256": "5a0303e68e0a4d7ebdbd2bc82f87852c31e44f1733782e107219bed9303baed5",
+   "bytes": 2113200
+  },
+  "2007_2008/BMX_E.xpt": {
+   "sha256": "b67b50dbd12c9510b49b6348b595b9fd073c422c0c6eac182f90ac57b491a97d",
+   "bytes": 1800240
+  },
+  "2007_2008/DIQ_E.xpt": {
+   "sha256": "fb4d698fbec26bc8a09b2cd0f3019f815114742dd2c37ccac1aaf5e0123394c5",
+   "bytes": 2789600
+  },
+  "2007_2008/SMQ_E.xpt": {
+   "sha256": "881865ee05f4b2be0c03c761f00ad8e355f2cc5e7d3be41666edef6f3dca5862",
+   "bytes": 2449520
+  },
+  "2007_2008/MCQ_E.xpt": {
+   "sha256": "dfbe11c6b036ec4e79aeba7805833fc4951c74662a9510066c3a93932f6990e6",
+   "bytes": 7127840
+  },
+  "2009_2010/DEMO_F.xpt": {
+   "sha256": "78c4d4a6e5eafa9da3bbb24a90d140fef5d8c0cda932a7ff8ee609288d4fae07",
+   "bytes": 3631600
+  },
+  "2009_2010/BPX_F.xpt": {
+   "sha256": "d09af545c732e5fb72c437e870823ec5d9efaed1ef3522210dcc1d8f47b9be57",
+   "bytes": 2219280
+  },
+  "2009_2010/BMX_F.xpt": {
+   "sha256": "1fa42e07764037674c3f56e1e76f990e10c32245897597de3d731c57b91d869a",
+   "bytes": 1890560
+  },
+  "2009_2010/DIQ_F.xpt": {
+   "sha256": "7e90371cbc98e77a9684eff32ffa0e4ee3e8fc04d97581a8773e19cb9fe901fa",
+   "bytes": 1620960
+  },
+  "2009_2010/SMQ_F.xpt": {
+   "sha256": "ee85c82ea55046eb7bf491088b5bb9efecbea8aaf66ae8c89123bad23a5f1901",
+   "bytes": 2580560
+  },
+  "2009_2010/MCQ_F.xpt": {
+   "sha256": "c2f0f9223c6a9e38e5bf6d26501c4b11d3cfd97b82db46e1c9c266f24761c457",
+   "bytes": 6562720
+  },
+  "2011_2012/DEMO_G.xpt": {
+   "sha256": "eaf0525d1952626885af3e935415a1f66ad62c18698080e7354789c125af252d",
+   "bytes": 3753760
+  },
+  "2011_2012/BPX_G.xpt": {
+   "sha256": "1dd66110f41465d601cd54f1e3c6010baafb9375f09fbcaa3aef2536876146fd",
+   "bytes": 2021600
+  },
+  "2011_2012/BMX_G.xpt": {
+   "sha256": "4814bfc3047ed400b9d43d285f8c3ea7c940ac6489404a9b699579715d158ec3",
+   "bytes": 1946720
+  },
+  "2011_2012/DIQ_G.xpt": {
+   "sha256": "a9d5475e0cd66d6a7bc30230345ed0172a9abcbc0a7a4145a35025c827a52a87",
+   "bytes": 3978560
+  },
+  "2011_2012/SMQ_G.xpt": {
+   "sha256": "69f2375f036a815082b1e97110e79c505b91e0985c61696f8eaacf94828115dc",
+   "bytes": 1946960
+  },
+  "2011_2012/MCQ_G.xpt": {
+   "sha256": "7538eb86c72b81fd5e76b56120fcb068ed38149d44650e9e750670ad58658d52",
+   "bytes": 6905520
+  },
+  "2013_2014/DEMO_H.xpt": {
+   "sha256": "f8f0cbb3085a323d4cde22349b164878fea1e64dbc404e65b5815c7816b547d7",
+   "bytes": 3833200
+  },
+  "2013_2014/BPX_H.xpt": {
+   "sha256": "b6641efc30ac9b9de328dfbf4110d0d120439aadca2c2bc89f2e77310d1a0c8e",
+   "bytes": 1809600
+  },
+  "2013_2014/BMX_H.xpt": {
+   "sha256": "fd5e9fc6e6aab0a4aee6e699f51497bbc9b62101f7f43aee924c473e38fd9442",
+   "bytes": 2045520
+  },
+  "2013_2014/DIQ_H.xpt": {
+   "sha256": "c74c7ccef65e6997dfac1db1e73bc3f63dec67c70b2e322ffc14f14ce27429a9",
+   "bytes": 4228960
+  },
+  "2013_2014/SMQ_H.xpt": {
+   "sha256": "86d74bb8842ce6d60350944417cbd3e9ee39dd5a9fa1bda33426f276b673861f",
+   "bytes": 2170000
+  },
+  "2013_2014/MCQ_H.xpt": {
+   "sha256": "5c83210e6e1fe929282621322ed0f94d95cdb0a37ccaff36f703ab0b2e7b9dc6",
+   "bytes": 7439280
+  },
+  "lmf/NHANES_1999_2000_MORT_2019_PUBLIC.dat": {
+   "sha256": "562bd367107add0b2b40fed36a062d8b194fca31e11aab897a0efad4bebc8b26",
+   "bytes": 487666
+  },
+  "lmf/NHANES_2001_2002_MORT_2019_PUBLIC.dat": {
+   "sha256": "2788c8c8a02995ea5686882b5fe65b4b9cd415016031525f8a3c1a3646c47f1b",
+   "bytes": 540362
+  },
+  "lmf/NHANES_2003_2004_MORT_2019_PUBLIC.dat": {
+   "sha256": "639f6b3292a55b112fbfc842954af3d8d32bcce287cd8ae49319e5aca1c033c0",
+   "bytes": 495722
+  },
+  "lmf/NHANES_2005_2006_MORT_2019_PUBLIC.dat": {
+   "sha256": "69388ea13a4f395f29d9d21bc51941b9759003490d4b00f6ff12a1bc5f8dba5c",
+   "bytes": 506774
+  },
+  "lmf/NHANES_2007_2008_MORT_2019_PUBLIC.dat": {
+   "sha256": "75f89bd545a13ba726a7eb56de4d62f6dfc8f0f76d505dc18ced9752d5e2c77d",
+   "bytes": 498376
+  },
+  "lmf/NHANES_2009_2010_MORT_2019_PUBLIC.dat": {
+   "sha256": "eabf074331e20d3f3cbb8ddf21e3a43e517f5694187c12b755741f4472894786",
+   "bytes": 517751
+  },
+  "lmf/NHANES_2011_2012_MORT_2019_PUBLIC.dat": {
+   "sha256": "ff98b6c87172643426b1c6d20f76495592bebd618ea18f742d98a44b84456b30",
+   "bytes": 475574
+  },
+  "lmf/NHANES_2013_2014_MORT_2019_PUBLIC.dat": {
+   "sha256": "588acea1d4cdf47a14cc9a35bd56e372739b8788d63ca0af98bf954c70c29905",
+   "bytes": 494268
+  }
+ }
+}

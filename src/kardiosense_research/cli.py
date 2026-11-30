@@ -1,0 +1,347 @@
+"""Command line: `kardiosense <command> ...` (or `python -m kardiosense_research.cli <command> ...`).
+
+ECG backbone
+  check            deterministic checks of the training caches (counts, split, pos_weight, epoch length)
+  train            train every seed of the run-4 recipe
+  evaluate         score validation and the held-out caches under every lead configuration
+  choose-leads     apply the pre-registered lead-set rule to the evaluate output
+  verify-weights   check checkpoint files against the frozen run-4 record and load them strictly
+  predict          score one ECG record (WFDB, CSV or .npy)
+Structured office model
+  nhanes-fetch     download the NHANES and Linked Mortality files (about 185 MB)
+  structured-fit   fit the model and write its contract and manifest
+  structured-predict  score people from a JSON file with a contract
+Other
+  smoke            end-to-end run on synthetic data, CPU only, no download
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def _run_config(args):
+    from kardiosense_research import config as cfg
+
+    run_config = cfg.load_run_config(args.config)
+    if getattr(args, "seeds", None):
+        run_config["seeds"] = [int(s) for s in args.seeds.split(",")]
+    return run_config, cfg.load_lead_config(args.lead_config)
+
+
+def cmd_check(args) -> int:
+    from kardiosense_research.training.checks import deterministic_checks, label_mask_check
+    from kardiosense_research.training.train import prepare
+
+    run_config, lead_config = _run_config(args)
+    plan = prepare(args.cache_dir, run_config, lead_config)
+    for line in label_mask_check(plan):
+        print(line)
+    checks = deterministic_checks(plan, args.cache_dir)
+    for name, c in checks.items():
+        print(
+            f"[{'ok' if c['ok'] else 'DIFFERS'}] {name}: expected {c['expected']}, got {c['got']}"
+        )
+    if plan.missing:
+        print(f"missing training caches: {plan.missing}")
+    return 0 if all(c["ok"] for c in checks.values()) and not plan.missing else 1
+
+
+def cmd_train(args) -> int:
+    from kardiosense_research.training.checks import label_mask_check
+    from kardiosense_research.training.train import (
+        prepare,
+        resolve_device,
+        train_seeds,
+        write_manifest,
+    )
+
+    device = resolve_device(args.device)
+    run_config, lead_config = _run_config(args)
+    plan = prepare(args.cache_dir, run_config, lead_config)
+    if plan.missing:
+        print(f"WARNING: training without missing caches {plan.missing}; the result is not run 4")
+    for line in label_mask_check(plan):
+        print(line)
+    print(
+        f"{len(plan.train_idx):,} train / {len(plan.val_idx):,} validation records; device {device}"
+    )
+    runs = train_seeds(plan, args.checkpoints, args.results, device, num_workers=args.num_workers)
+    print(f"wrote {write_manifest(plan, runs, args.results, device)}")
+    return 0
+
+
+def cmd_evaluate(args) -> int:
+    from kardiosense_research.evaluation.heldout import (
+        evaluate_runs,
+        finished_labels,
+        interval_summary,
+    )
+    from kardiosense_research.training.train import prepare, resolve_device
+
+    device = resolve_device(args.device)
+    run_config, lead_config = _run_config(args)
+    plan = prepare(args.cache_dir, run_config, lead_config)
+    labels = finished_labels(args.checkpoints, run_config["label_prefix"], run_config["seeds"])
+    if not labels:
+        raise SystemExit(
+            f"no checkpoint {run_config['label_prefix']}_seed<N>.pt in {args.checkpoints}"
+        )
+    num_workers = run_config["num_workers"] if args.num_workers is None else args.num_workers
+    written = evaluate_runs(
+        plan, args.checkpoints, args.results, args.cache_dir, device, labels, num_workers
+    )
+    table = interval_summary(
+        args.results,
+        labels,
+        ["validation"] + written["heldout_sources"],
+        n_boot=args.bootstrap,
+        min_positives=run_config["min_positives"],
+    )
+    print(table.to_string(index=False))
+    return 0
+
+
+def cmd_choose_leads(args) -> int:
+    from kardiosense_research import config as cfg
+    from kardiosense_research.evaluation.lead_choice import choose_leads, print_paired
+
+    lead_config = cfg.load_lead_config(args.lead_config)
+    result = choose_leads(
+        args.results, lead_config, n_boot=args.bootstrap, decision_source=args.source
+    )
+    print_paired(result, result["rule"].get("reference", "12"))
+    if args.write:
+        Path(args.write).write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")
+        print(f"wrote {args.write}")
+    return 0 if result["recommended"] else 1
+
+
+def cmd_verify_weights(args) -> int:
+    from kardiosense_research.config import load_frozen_record
+    from kardiosense_research.training.checkpoints import frozen_entry, load_checkpoint
+
+    frozen, ok = load_frozen_record(), True
+    for path in args.weights:
+        entry = frozen_entry(path, frozen)
+        model, blob = load_checkpoint(path)
+        print(
+            json.dumps(
+                {
+                    "file": Path(path).name,
+                    "frozen_run4_seed": entry["label"] if entry else None,
+                    "epoch": blob.get("epoch"),
+                    "select_exclude": blob.get("select_exclude"),
+                    "label_crosswalk_version": blob.get("label_crosswalk_version"),
+                    "recipe_equals_frozen": blob.get("recipe") == frozen["recipe"],
+                    "strict_load": "ok",
+                }
+            )
+        )
+        ok &= entry is not None
+    return 0 if ok else 1
+
+
+def cmd_predict(args) -> int:
+    from kardiosense_research.inference.ecg import ECGPredictor, UnusableRecordError
+    from kardiosense_research.inference.readers import read_record
+
+    predictor = ECGPredictor(args.weights, require_frozen=args.require_frozen, device=args.device)
+    for c in predictor.checkpoints:
+        if c["frozen_run4_seed"] is None:
+            print(f"note: {c['file']} is not one of the frozen run-4 checkpoints", file=sys.stderr)
+    record = read_record(
+        args.record, fs=args.fs, leads=args.leads.split(",") if args.leads else None
+    )
+    try:
+        result = predictor.predict(record, threshold=args.threshold, with_embedding=args.embedding)
+    except UnusableRecordError as error:
+        print(json.dumps({"record": record.source, "refused": str(error)}))
+        return 2
+    text = json.dumps(result, indent=1)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+def cmd_nhanes_fetch(args) -> int:
+    from kardiosense_research.data.nhanes import fetch
+
+    warnings = fetch(args.data_dir)
+    for w in warnings:
+        print(f"WARNING: {w}")
+    print(f"NHANES and Linked Mortality files are in {args.data_dir}")
+    return 0
+
+
+def cmd_structured_fit(args) -> int:
+    from kardiosense_research.data.nhanes import build_cohort
+    from kardiosense_research.training.structured_contract import write_outputs
+    from kardiosense_research.training.structured_fit import fit
+
+    cohort, report = build_cohort(args.data_dir)
+    print(f"cohort: {report['n_total']:,} rows")
+    result = fit(cohort, n_trials=args.trials, seed=args.seed, C=args.C)
+    contract, manifest = write_outputs(result, args.out)
+    r = result["report"]
+    print(
+        json.dumps(
+            {
+                "training_frame": [r["label"]["n_training_frame"], r["label"]["n_training_events"]],
+                "split": {k: r["split"][k] for k in ("train", "cal", "test")},
+                "C": r["C"],
+                "test_auroc": r["test"]["auroc"],
+                "contract": str(contract),
+                "manifest": str(manifest),
+            },
+            indent=1,
+        )
+    )
+    return 0
+
+
+def cmd_structured_predict(args) -> int:
+    from kardiosense_research.inference.structured import score_file
+
+    print(
+        json.dumps(
+            score_file(args.contract, args.input, args.peer_baseline, args.threshold), indent=1
+        )
+    )
+    return 0
+
+
+def cmd_smoke(args) -> int:
+    from kardiosense_research.smoke import run
+
+    run(args.workdir)
+    return 0
+
+
+def _common(p, cache=True, ckpt=False, results=False):
+    if cache:
+        p.add_argument(
+            "--cache-dir",
+            required=True,
+            help="folder holding <source>.npz caches and their .json sidecars",
+        )
+    if ckpt:
+        p.add_argument("--checkpoints", required=True, help="folder for <label>.pt checkpoints")
+    if results:
+        p.add_argument("--results", required=True, help="folder for histories, scores and tables")
+    p.add_argument("--config", help="run configuration JSON (default: the packaged run-4 recipe)")
+    p.add_argument(
+        "--lead-config", help="lead configuration JSON (default: the packaged run-4 file)"
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="kardiosense",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("check", help="deterministic checks of the training caches")
+    _common(p)
+    p.set_defaults(func=cmd_check)
+
+    for name, func, help_text in (
+        ("train", cmd_train, "train every seed"),
+        ("evaluate", cmd_evaluate, "held-out scoring"),
+    ):
+        p = sub.add_parser(name, help=help_text)
+        _common(p, ckpt=True, results=True)
+        p.add_argument(
+            "--device", default="auto", help="auto, cpu or cuda (cuda refuses to run without a GPU)"
+        )
+        p.add_argument(
+            "--num-workers", type=int, default=None, help="DataLoader workers (default 8, as run 4)"
+        )
+        p.add_argument("--seeds", help="comma-separated seeds (default 42,43,44)")
+        if name == "evaluate":
+            p.add_argument(
+                "--bootstrap", type=int, default=200, help="resamples for the interval summary"
+            )
+        p.set_defaults(func=func)
+
+    p = sub.add_parser("choose-leads", help="apply the lead-set rule")
+    p.add_argument("--results", required=True)
+    p.add_argument("--lead-config")
+    p.add_argument("--bootstrap", type=int, help="resamples (default: the rule's 2000)")
+    p.add_argument("--source", help="override the rule's decision source")
+    p.add_argument("--write", help="also write the decision as JSON")
+    p.set_defaults(func=cmd_choose_leads)
+
+    p = sub.add_parser("verify-weights", help="check checkpoints against the frozen run-4 record")
+    p.add_argument("weights", nargs="+")
+    p.set_defaults(func=cmd_verify_weights)
+
+    p = sub.add_parser("predict", help="score one ECG record")
+    p.add_argument("record", help="WFDB record path, .csv (header of lead names) or .npy")
+    p.add_argument(
+        "--weights", nargs="+", required=True, help="checkpoint file(s); several are averaged"
+    )
+    p.add_argument("--fs", type=float, help="sampling rate in Hz (required for CSV and .npy)")
+    p.add_argument("--leads", help="comma-separated lead names (required for .npy)")
+    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument(
+        "--require-frozen",
+        action="store_true",
+        help="refuse weights that are not a frozen run-4 checkpoint",
+    )
+    p.add_argument("--embedding", action="store_true", help="also return the 256-d embedding")
+    p.add_argument("--device", default="cpu")
+    p.add_argument("--out", help="also write the JSON result here")
+    p.set_defaults(func=cmd_predict)
+
+    p = sub.add_parser("nhanes-fetch", help="download NHANES and Linked Mortality files")
+    p.add_argument("--data-dir", required=True)
+    p.set_defaults(func=cmd_nhanes_fetch)
+
+    p = sub.add_parser("structured-fit", help="fit the structured office model")
+    p.add_argument("--data-dir", required=True, help="the folder nhanes-fetch wrote")
+    p.add_argument(
+        "--out", required=True, help="folder for structured_contract.json and the manifest"
+    )
+    p.add_argument("--trials", type=int, default=20, help="Optuna trials (default 20)")
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--C", type=float, default=None, help="skip the search and use this C")
+    p.set_defaults(func=cmd_structured_fit)
+
+    p = sub.add_parser(
+        "structured-predict",
+        help="score people with a structured contract",
+        description="Inputs: age (years), sex (1 male, 0 female), systolic_bp and diastolic_bp (mmHg), "
+        "bmi (kg/m^2), smoking_current, smoking_ever, diabetes (0/1); optional "
+        "fasting_glucose in mmol/L (not mg/dL) and prior_cvd (0/1).",
+    )
+    p.add_argument("--contract", required=True)
+    p.add_argument("--input", required=True, help="JSON object or list of objects")
+    p.add_argument(
+        "--peer-baseline",
+        help="JSON with intercept, age, age_sq_over_100, sex_male for another population",
+    )
+    p.add_argument(
+        "--threshold", type=float, help="override the contract's refer probability threshold"
+    )
+    p.set_defaults(func=cmd_structured_predict)
+
+    p = sub.add_parser("smoke", help="end-to-end run on synthetic data")
+    p.add_argument("--workdir", help="keep the files here instead of a temporary folder")
+    p.set_defaults(func=cmd_smoke)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args) or 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

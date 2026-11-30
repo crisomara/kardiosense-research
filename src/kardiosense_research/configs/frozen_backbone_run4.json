@@ -1,0 +1,99 @@
+{
+ "frozen_on": "2026-11-11",
+ "run": "run 4 (masked, tag r4)",
+ "decision_set": "R3_anterior",
+ "decision_status": "final",
+ "seeds": [
+  {
+   "file": "v31_backbone_r4_seed42.pt",
+   "sha256": "4eda8c6bb7fb3b649a9e244773ab138b1627db0d55c98ea7c48d10cbcf2c8f48",
+   "bytes": 9068877,
+   "label": "v31_backbone_r4_seed42",
+   "epoch": 23,
+   "val_macro_auroc": 0.9507154920322883,
+   "val_select_auprc": 0.7928195824834061,
+   "label_crosswalk_version": "v3.1",
+   "finished": true
+  },
+  {
+   "file": "v31_backbone_r4_seed43.pt",
+   "sha256": "28f15f7fc777a26ccf18fc09f97a1a25cf38003eedc47e362e738254e79c717a",
+   "bytes": 9073357,
+   "label": "v31_backbone_r4_seed43",
+   "epoch": 25,
+   "val_macro_auroc": 0.9500292956074404,
+   "val_select_auprc": 0.7891782125862458,
+   "label_crosswalk_version": "v3.1",
+   "finished": true
+  },
+  {
+   "file": "v31_backbone_r4_seed44.pt",
+   "sha256": "a3c4ba92c69eba756ecdf367245e9c987d5ff13ddbaa90db8d6a298dcb58225c",
+   "bytes": 9071117,
+   "label": "v31_backbone_r4_seed44",
+   "epoch": 24,
+   "val_macro_auroc": 0.9516850963707935,
+   "val_select_auprc": 0.7937568621498912,
+   "label_crosswalk_version": "v3.1",
+   "finished": true
+  }
+ ],
+ "recipe": {
+  "edge_fix": true,
+  "edge_blank_p": 0.5,
+  "edge_blank_max_s": 1.5,
+  "flat_lead_mask": true,
+  "code15_norm_rule": "mask_unexplained",
+  "code15_norm_weight": 0.3,
+  "cardiomyopathy_rule": "mask",
+  "scale_channel": false,
+  "random_subset_share": 0.15,
+  "pos_weight_power": 1.0,
+  "max_pos_weight": 20.0,
+  "configuration_weights": {
+   "12": 0.2,
+   "R0_rhythm": 0.08,
+   "R1_parasternal": 0.08,
+   "R2_lateral": 0.08,
+   "R3_anterior": 0.08,
+   "R4_lvh_pair": 0.08,
+   "R5_v2_v5": 0.08,
+   "R6_run3_winner": 0.08,
+   "R7_three_regions": 0.08,
+   "R8_six": 0.08,
+   "1_II": 0.02
+  },
+  "train_sources": [
+   "cinc2017",
+   "code15_s1",
+   "code15_s2",
+   "code15_s3",
+   "code15_s4",
+   "code15_s5",
+   "code15_s6",
+   "cpsc_2018",
+   "cpsc_2018_extra",
+   "ecg_arrhythmia",
+   "ptbxl",
+   "samitrop"
+  ],
+  "epochs": 25,
+  "lr": 0.0005
+ },
+ "config": {
+  "architecture": "KardioSenseECGModelV31",
+  "n_leads": 12,
+  "n_classes": 7,
+  "label_names": [
+   "NORM",
+   "MI",
+   "AFIB",
+   "STTC",
+   "CD",
+   "HYP",
+   "CARDIOMYOPATHY"
+  ],
+  "n_sources": 0,
+  "scale_channel": false
+ }
+}

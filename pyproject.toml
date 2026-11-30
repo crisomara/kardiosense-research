@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kardiosense-research"
+version = "4.0.0"
+description = "Run-4 lead-agnostic ECG backbone and structured office risk model: training, evaluation and inference on public data."
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "KardioSense" }]
+# Exact pins: the published results were produced and tested with these versions.
+# torch 2.3.0 is the tested version; scikit-learn 1.6.1 still has CalibratedClassifierCV(cv="prefit"),
+# and the Optuna TPE search reproduces the published C with optuna 5.0.0. Change a pin only after
+# rerunning the checks in REPRODUCING.md.
+dependencies = [
+    "numpy==1.26.4",
+    "scipy==1.12.0",
+    "pandas==2.2.2",
+    "scikit-learn==1.6.1",
+    "optuna==5.0.0",
+    "torch==2.3.0",
+    "wfdb==4.1.2",
+    "h5py==3.16.0",
+]
+
+[project.scripts]
+kardiosense = "kardiosense_research.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+kardiosense_research = ["configs/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "slow: runs the whole smoke pipeline (minutes on a laptop CPU)",
+]
