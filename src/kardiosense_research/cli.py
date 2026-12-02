@@ -1,6 +1,8 @@
 """Command line: `kardiosense <command> ...` (or `python -m kardiosense_research.cli <command> ...`).
 
 ECG backbone
+  fetch            download the public ECG datasets (about 60 GB, resumable)
+  build-cache      build the v3.1 caches from the downloads (about 56 GB)
   check            deterministic checks of the training caches (counts, split, pos_weight, epoch length)
   train            train every seed of the run-4 recipe
   evaluate         score validation and the held-out caches under every lead configuration
@@ -12,6 +14,7 @@ Structured office model
   structured-fit   fit the model and write its contract and manifest
   structured-predict  score people from a JSON file with a contract
 Other
+  pipeline         every step above in order (what the Kubernetes Job runs)
   smoke            end-to-end run on synthetic data, CPU only, no download
 """
 
@@ -30,6 +33,69 @@ def _run_config(args):
     if getattr(args, "seeds", None):
         run_config["seeds"] = [int(s) for s in args.seeds.split(",")]
     return run_config, cfg.load_lead_config(args.lead_config)
+
+
+def _run4_caches(args) -> list[str]:
+    from kardiosense_research import config as cfg
+
+    if getattr(args, "caches", None):
+        return args.caches.split(",")
+    run_config = cfg.load_run_config(getattr(args, "config", None))
+    return list(run_config["train_sources"]) + list(run_config["heldout_sources"])
+
+
+def cmd_fetch(args) -> int:
+    from kardiosense_research.data.fetch import fetch_all
+    from kardiosense_research.data.sources import is_built, raw_sources_for
+
+    if args.sources:
+        names = args.sources.split(",")
+    else:
+        caches = _run4_caches(args)
+        if args.cache_dir:  # a cache that is built needs no download
+            caches = [c for c in caches if not is_built(args.cache_dir, c)]
+        names = raw_sources_for(caches)
+        if not names:
+            print(f"every cache is built in {args.cache_dir}; nothing to fetch")
+            return 0
+    try:
+        fetch_all(args.raw_dir, names)
+    except RuntimeError as error:  # a download that did not finish; finished files are kept
+        print(f"fetch stopped: {error}\nRun the same command again to continue.")
+        return 1
+    print(f"downloads are in {args.raw_dir}")
+    return 0
+
+
+def cmd_build_cache(args) -> int:
+    from kardiosense_research.data.build_caches import build_caches
+
+    try:
+        built = build_caches(
+            args.raw_dir, args.cache_dir, _run4_caches(args), scratch=args.scratch_dir
+        )
+    except FileNotFoundError as error:  # a raw folder or file that `fetch` has not written yet
+        print(f"build-cache stopped: {error}")
+        return 1
+    print(f"{len(built)} caches in {args.cache_dir}; next: kardiosense check --cache-dir ...")
+    return 0
+
+
+def cmd_pipeline(args) -> int:
+    from kardiosense_research.pipeline import run
+
+    return run(
+        args.data,
+        args.out,
+        device=args.device,
+        num_workers=args.num_workers,
+        skip_ecg=args.skip_ecg,
+        skip_structured=args.skip_structured,
+        strict=args.strict,
+        seeds=args.seeds,
+        config=args.config,
+        lead_config=args.lead_config,
+    )
 
 
 def cmd_check(args) -> int:
@@ -246,6 +312,51 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("fetch", help="download the public ECG datasets")
+    p.add_argument("--raw-dir", required=True, help="downloads go in <raw-dir>/<source>/")
+    p.add_argument(
+        "--sources",
+        help="comma-separated raw sources (ptbxl, code15, challenge2021, ecg_arrhythmia, samitrop, "
+        "cinc2017, code_test, sph); default: every source the run-4 caches need",
+    )
+    p.add_argument("--caches", help="comma-separated cache names whose sources to fetch")
+    p.add_argument(
+        "--cache-dir",
+        help="skip the sources whose caches are already built in this folder, so the raw files "
+        "of a built cache can be deleted",
+    )
+    p.add_argument("--config", help="run configuration JSON (default: the packaged run-4 recipe)")
+    p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("build-cache", help="build the v3.1 caches from the downloads")
+    p.add_argument("--raw-dir", required=True, help="the folder `fetch` wrote")
+    p.add_argument("--cache-dir", required=True, help="caches are written as <name>.npz + .json")
+    p.add_argument(
+        "--scratch-dir",
+        help="local folder for spill files (up to 12 GB); default: KARDIOSENSE_CACHE_SPILL_DIR or "
+        "the system temporary folder",
+    )
+    p.add_argument("--caches", help="comma-separated cache names (default: every run-4 cache)")
+    p.add_argument("--config", help="run configuration JSON (default: the packaged run-4 recipe)")
+    p.set_defaults(func=cmd_build_cache)
+
+    p = sub.add_parser("pipeline", help="run every step in order, resuming")
+    p.add_argument("--data", required=True, help="large data folder: raw/, caches/, nhanes/")
+    p.add_argument("--out", required=True, help="outputs: checkpoints/, results/, structured/")
+    p.add_argument("--device", default="auto", help="auto, cpu or cuda")
+    p.add_argument("--num-workers", type=int, default=None, help="DataLoader workers (default 8)")
+    p.add_argument("--seeds", help="comma-separated seeds (default 42,43,44)")
+    p.add_argument("--skip-ecg", action="store_true", help="only the structured model")
+    p.add_argument("--skip-structured", action="store_true", help="only the ECG backbone")
+    p.add_argument(
+        "--strict", action="store_true", help="stop when `check` finds a count that differs"
+    )
+    p.add_argument("--config", help="run configuration JSON (default: the packaged run-4 recipe)")
+    p.add_argument(
+        "--lead-config", help="lead configuration JSON (default: the packaged run-4 file)"
+    )
+    p.set_defaults(func=cmd_pipeline)
 
     p = sub.add_parser("check", help="deterministic checks of the training caches")
     _common(p)
