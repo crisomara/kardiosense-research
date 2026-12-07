@@ -7,7 +7,7 @@
 # numpy, pandas, scipy, torch, scikit-learn, matplotlib, seaborn are already
 # present in a standard Colab runtime / the Docker base image and are not
 # re-pinned here except seaborn, which notebooks install explicitly.
-wfdb==4.3.1
+wfdb==5.17.0
 h5py==3.16.0
 neurokit2==0.3.0
 imbalanced-learn==0.14.2
