@@ -22,7 +22,7 @@ updates:
       - dependency-name: shap
       - dependency-name: optuna
         update-types: ["version-update:semver-major"]
-      # tensorflow 2.21 (requirements-export.txt) needs h5py older than 3.15.
+      # tensorflow 2.22 (requirements-export.txt) needs h5py older than 3.15.
       # Drop this rule when tensorflow moves to a release that allows it.
       - dependency-name: h5py
         versions: [">=3.15"]
@@ -31,6 +31,12 @@ updates:
       # this rule when the core base image moves to a newer Python.
       - dependency-name: pyreadstat
         versions: [">=1.3.7"]
+      # Same reason: these releases need Python 3.11 or later. wfdb 5 is also a
+      # major version of the record reader, so move it by hand with a rerun.
+      - dependency-name: google-cloud-bigquery
+        versions: [">=3.47.1"]
+      - dependency-name: wfdb
+        versions: [">=5"]
 
   - package-ecosystem: docker
     directory: /
@@ -44,6 +50,12 @@ updates:
     # the model stack above and is moved by hand too.
     ignore:
       - dependency-name: pytorch/pytorch
+      # The export image stays on Python 3.12: h5py 3.14 (the newest
+      # tensorflow 2.22 allows) has no Python 3.14 wheel and onnx 1.23.2 has
+      # no Python 3.13 wheel, so pip would try to compile them. Drop this
+      # when both ship wheels for the newer Python.
+      - dependency-name: python
+        versions: [">=3.13"]
 
   - package-ecosystem: github-actions
     directory: /
