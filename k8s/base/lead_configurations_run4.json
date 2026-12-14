@@ -1,0 +1,46 @@
+{
+ "_comment": [
+  "Candidate lead sets for run 4 and the rule that chooses among them. Written before any run-4 result.",
+  "A lead set stands for the chest regions it covers, not an electrode count: I and II give a frontal",
+  "vector for rhythm, V1/V2 the right parasternal region, V3/V4 the anterior region and V5/V6 the",
+  "lateral region. weight is the share of training records that see the set under lead dropout",
+  "(15 % of records instead see a random subset of 2 to 11 leads). The candidates share one weight so",
+  "no set is favoured by how often it was trained; 12 keeps a larger share as the reference.",
+  "shippable marks the sets the rule may recommend."
+ ],
+ "configurations": {
+  "12": {"leads": ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"], "weight": 0.20, "shippable": false, "regions": ["frontal", "parasternal", "anterior", "lateral"], "note": "reference row for every comparison"},
+  "R0_rhythm": {"leads": ["I", "II"], "weight": 0.08, "shippable": true, "regions": ["frontal"], "note": "rhythm only"},
+  "R1_parasternal": {"leads": ["I", "II", "V1"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal"], "note": "conduction, RVH, left atrial P terminal force"},
+  "R2_lateral": {"leads": ["I", "II", "V5"], "weight": 0.08, "shippable": true, "regions": ["frontal", "lateral"], "note": "LVH R wave, lateral strain"},
+  "R3_anterior": {"leads": ["I", "II", "V2"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal"], "note": "MI; V2 sits between parasternal and anterior"},
+  "R4_lvh_pair": {"leads": ["I", "II", "V1", "V5"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal", "lateral"], "note": "Sokolow-Lyon pair"},
+  "R5_v2_v5": {"leads": ["I", "II", "V2", "V5"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal", "lateral"], "note": "MI plus LVH"},
+  "R6_run3_winner": {"leads": ["I", "II", "V2", "V4"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal", "anterior"], "note": "the previous run's recommendation, kept as a control"},
+  "R7_three_regions": {"leads": ["I", "II", "V1", "V3", "V5"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal", "anterior", "lateral"], "note": "one lead per chest region"},
+  "R8_six": {"leads": ["I", "II", "V1", "V2", "V4", "V5"], "weight": 0.08, "shippable": true, "regions": ["frontal", "parasternal", "anterior", "lateral"], "note": "upper bound with six leads"},
+  "1_II": {"leads": ["II"], "weight": 0.02, "shippable": false, "regions": ["frontal"], "note": "degradation floor"}
+ },
+ "decision_rule": {
+  "_comment": [
+   "Paired bootstrap: per-record scores of a candidate and of 12 on the same records, 2000 resamples,",
+   "each resample averages AUROC over seeds. drop = AUROC(12) - AUROC(candidate).",
+   "A candidate FAILS a class when the lower 95% bound of drop exceeds the limit, PASSES when the upper",
+   "bound is at or below the limit, and is UNDECIDED otherwise. AFIB uses an absolute floor on the",
+   "point estimate. A candidate qualifies when it passes every deciding class; undecided on any class",
+   "means it is reported but not recommended. Among qualifying candidates prefer the fewest regions,",
+   "then fewest leads, then the higher mean AUROC over the deciding classes on the sources they are",
+   "tested on. Each class is tested on the first source with at least min_positives known positives",
+   "and known negatives, in the order decision_source then fallback_sources."
+  ],
+  "method": "paired_bootstrap",
+  "bootstrap_resamples": 2000,
+  "reference": "12",
+  "decision_source": "georgia",
+  "fallback_sources": ["sph"],
+  "absolute_minimums": {"AFIB": 0.90},
+  "max_drop_from_reference": {"HYP": 0.03, "CD": 0.03, "MI": 0.03},
+  "min_positives": 30,
+  "prefer": "fewest_regions"
+ }
+}

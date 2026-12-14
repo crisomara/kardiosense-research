@@ -1,68 +1,79 @@
-# Docker
+# Docker and Kubernetes
 
-Two images, pinned deliberately (see `REPRODUCING.md` for why version pins were previously missing). The core image has been built and run end-to-end; the export image is built in CI (see "Verified" below).
+One image holds the `kardiosense` command line. It runs the smoke run, the full pipeline or any
+single step. Data and outputs live on mounted volumes, never in the image.
 
-## Core pipeline (notebooks 01, 02, 02b, 02d, 03, 04)
-
-**Prerequisite:** Docker Desktop installed and running (check the system tray: the engine has to actually be up, not just the app open).
-
-```bash
-docker build -t kardiosense-research .
-```
-
-Run this from the repository root (the directory containing this file and `Dockerfile`).
-
-First build pulls the pinned `pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime` base image (~3.6GB) and installs the pinned packages on top. Expect roughly 8-10 minutes on a normal connection, almost all of it the base image download.
-
-Then run it detached, with a local folder mounted in for your data:
+## Build
 
 ```bash
-mkdir -p data
-docker run -d --name kardiosense-research -p 8888:8888 -v "$(pwd)/data:/workspace/data" kardiosense-research
+# CPU (default)
+docker build -t kardiosense-research:4.0.0 .
+
+# CUDA 12.1, for training on an NVIDIA GPU
+docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+    -t kardiosense-research:4.0.0-cu121 .
 ```
 
-Get the access URL (includes a per-container token) from the logs:
+Both builds start from `python:3.11.10-slim-bookworm` and install torch 2.3.0 from the chosen
+PyTorch index, then the package with its exact pins. The CUDA runtime ships inside the cu121
+wheel, so the host only needs an NVIDIA driver and the NVIDIA container toolkit. The image runs as
+an unprivileged user (uid 10001) and has `wget` for the PhysioNet folders.
+
+## Run
 
 ```bash
-docker logs kardiosense-research
+# Smoke run: synthetic data, CPU, no download
+docker run --rm --shm-size=1g kardiosense-research:4.0.0 smoke
+
+# Full run on a GPU
+mkdir -p data outputs
+docker run --rm --gpus all --shm-size=4g \
+    -v "$(pwd)/data:/data" -v "$(pwd)/outputs:/outputs" \
+    kardiosense-research:4.0.0-cu121 pipeline --data /data --out /outputs --device cuda
+
+# One ECG record (the folder with the record and the checkpoint is mounted read-only)
+docker run --rm -v "$(pwd)/work:/work:ro" kardiosense-research:4.0.0 \
+    predict /work/record.hea --weights /work/v31_backbone_r4_seed42.pt
 ```
 
-Look for a line like:
-```
-http://127.0.0.1:8888/tree?token=<token>
-```
-Open that in a browser. You'll see `notebooks/` (all public notebooks, read-only) and `data/` (your `-v` mount; `KARDIOSENSE_BASE_DIR` inside the container already points here).
+- `/data` holds downloads, caches, NHANES files and scratch (plan for 160 GB). `/outputs` holds
+  checkpoints, scores, tables and the structured contract.
+- `--shm-size`: DataLoader workers pass batches through shared memory, and the Docker default of
+  64 MB is too small for 8 workers.
+- The container user is uid 10001. A bind-mounted host folder must be writable by it, for example
+  `chmod 777 data outputs`, or run with `--user "$(id -u):$(id -g)"`.
 
-**Windows + Git Bash:** if you run the `docker run` command above from Git Bash (the default terminal that ships with Git for Windows), Git Bash's automatic path conversion can silently mangle the container-side half of the `-v` argument (`/workspace/data` gets rewritten as if it were a Windows path), producing a bind mount that looks like it worked but never actually shares files with the container. If your `data/` folder stays empty while the container is clearly writing files, prefix the command with `MSYS_NO_PATHCONV=1`:
+**Windows and Git Bash:** Git Bash rewrites paths that look like Unix paths, which can silently
+break the container side of a `-v` mount. If a mounted folder stays empty, prefix the command with
+`MSYS_NO_PATHCONV=1`. PowerShell, cmd.exe, macOS and Linux shells are not affected.
+
+## Kubernetes
+
+The manifests are a kustomize base and two overlays:
+
+| Path | What it does |
+|---|---|
+| `k8s/base` | namespace `kardiosense-research`; volume claims `kardiosense-data` (160 Gi) and `kardiosense-outputs` (10 Gi); ConfigMap `kardiosense-recipe` with `run4.json` and `lead_configurations_run4.json`; Job `kardiosense-pipeline` running `kardiosense pipeline` with that recipe |
+| `k8s/overlays/smoke` | the same Job runs `kardiosense smoke`; requests 1 CPU and 1 Gi of memory, limit 2 Gi; 1 Gi volumes |
+| `k8s/overlays/gpu` | the CUDA image, `nvidia.com/gpu: 1`, 8 CPUs and 24 Gi of memory (limit 32 Gi), a 250 Gi data volume, and a toleration for GPU node taints |
+
 ```bash
-MSYS_NO_PATHCONV=1 docker run -d --name kardiosense-research -p 8888:8888 -v "$(pwd)/data:/workspace/data" kardiosense-research
-```
-PowerShell, cmd.exe, macOS, and Linux shells are not affected by this.
-
-**When you're done:**
-```bash
-docker stop kardiosense-research && docker rm kardiosense-research
+kubectl kustomize k8s/overlays/smoke          # print what would be applied
+kubectl apply -k k8s/overlays/smoke
+kubectl -n kardiosense-research logs -f job/kardiosense-pipeline
+kubectl delete -k k8s/overlays/smoke          # before the full run: the Job and claims differ
+kubectl apply -k k8s/overlays/gpu
 ```
 
-## TFLite export (notebook 05 only)
+Notes:
 
-Kept in a separate image (`Dockerfile.tflite_export`) because TensorFlow's CUDA/cuDNN requirements conflict with the core image's PyTorch pairing. It is a CPU image on `python:3.12-slim` with TensorFlow 2.21, PyTorch 2.14 (CPU build), onnx 1.23 and onnxruntime 1.31, all pinned in `requirements-export.txt`:
-
-```bash
-docker build -f Dockerfile.tflite_export -t kardiosense-tflite-export .
-docker run -p 8888:8888 kardiosense-tflite-export
-```
-
-The two images take their pins from separate files: the core image from `requirements.txt`, the export image from `requirements-export.txt`. The export pins cover the export the notebook ships: the PyTorch model, its ONNX export with an onnxruntime check, and the native Keras and TFLite export in section 10. The onnx2tf cells before section 10 (the conversion path that section replaced) also need onnx2tf, sng4onnx and onnxsim, which are left out on purpose: onnx2tf 2.x requires onnx 1.20.1, which has open security advisories. Install them in a separate, throwaway environment if you want to rerun that part.
-
-## What this does and doesn't fix
-
-**Fixes:** the OS/CUDA/cuDNN/Python-package version drift that comes from relying on "whatever Colab has today." Every package version in both images is pinned and will stay pinned unless someone deliberately bumps them.
-
-**Doesn't fix:** these notebooks were authored for Colab, so their setup cells call `google.colab.drive.mount()` / `google.colab.auth()`. Those calls are now wrapped in a `try`/`except ImportError` in every notebook, so outside Colab (e.g. inside this container) they're skipped automatically and `BASE_DIR` (via `KARDIOSENSE_BASE_DIR`) is used as-is, with no manual per-notebook editing needed for that part any more. What this does *not* fix: `02d_fusion_external_mimic.ipynb` still needs its own BigQuery authentication outside Colab (e.g. `gcloud auth application-default login`) and a PhysioNet-credentialed `KARDIOSENSE_GCP_PROJECT`, and every notebook still expects its input data (downloaded or pre-populated under `KARDIOSENSE_BASE_DIR`) and, for notebooks past 01/02, the checkpoints produced by earlier notebooks in the run order (see `REPRODUCING.md`).
-
-## Verified
-
-The core image (`kardiosense-research`) has been built and run, including inside the container itself: the pinned base image resolved, every pinned package installed with no version conflicts, the container started, and the Jupyter server responded (HTTP 200) on `http://127.0.0.1:8888`. With the `-v` bind mount working (see the Windows + Git Bash note above), a notebook's setup cell was executed inside the running container via `docker exec`: it correctly detected it was outside Colab, skipped the Drive mount without crashing, and built the `KARDIOSENSE_BASE_DIR` directory tree on the host through the volume mount, confirming the guard works in the actual pinned environment, not just on a bare host Python. What's still **not** verified: a full notebook run end-to-end inside the container (the actual data download, preprocessing, and training/evaluation cells beyond the setup cell) has not been recorded here; treat that as the next verification step.
-
-The TFLite export image (`kardiosense-tflite-export`) is built by CI (`docker.yml`) whenever `Dockerfile.tflite_export` or `requirements-export.txt` changes, so its pins are known to install together. The notebook itself has not been run end to end inside it; check an export with your own weights and the real PTB-XL test fold, as the notebook does.
+- The image name in the manifests is `kardiosense-research`. Push the image to a registry your
+  cluster can pull from and point the overlay at it:
+  `cd k8s/overlays/gpu && kustomize edit set image kardiosense-research=<registry>/kardiosense-research:4.0.0-cu121`.
+  For a local kind cluster, `kind load docker-image kardiosense-research:4.0.0` works instead.
+- The volume claims use the cluster's default storage class.
+- The GPU node needs the NVIDIA device plugin.
+- The Job resumes: a retried pod continues from what is on the volumes. Results stay on the
+  `kardiosense-outputs` claim; copy them out with `kubectl cp` from a pod that mounts it.
+- The base on its own runs the full pipeline on CPU, which is far too slow to train. Use it as the
+  starting point for your own overlay.

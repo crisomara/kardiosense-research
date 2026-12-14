@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -271,7 +271,7 @@ def write_outputs(
     manifest = {
         "model_id": MODEL_ID,
         "version": VERSION,
-        "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "training_data": "NHANES (public use) + NCHS public-use Linked Mortality Files, 2019 release",
         "contract_sha256": hashlib.sha256(contract_path.read_bytes()).hexdigest(),
         "library_versions": library_versions(),

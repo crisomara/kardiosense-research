@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # CPU wheels: CI never trains for real, and the CUDA wheel is several GB.
+  TORCH_INDEX_URL: https://download.pytorch.org/whl/cpu
+
 jobs:
   lint:
     name: Ruff and repository contents
@@ -24,7 +28,6 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-ci.txt
       - run: pip install -r requirements-ci.txt
-      # The whole repository, notebooks included (see ruff.toml).
       - name: Ruff lint
         run: ruff check --output-format=github .
       - name: Ruff format
@@ -32,46 +35,74 @@ jobs:
       # Trained weights and datasets are never published here (README.md).
       - name: No model weights or data files
         run: |
-          pattern='\.(pt|pth|ckpt|safetensors|onnx|tflite|pb|keras|h5|hdf5|pkl|joblib|npz|npy|parquet|csv|edf|dat|hea|mat)$'
+          pattern='\.(pt|pth|ckpt|safetensors|onnx|tflite|pb|keras|h5|hdf5|pkl|joblib|npz|npy|parquet|csv|edf|dat|hea|mat|xpt|zip)$'
           if git ls-files | grep -iE "$pattern"; then
             echo "::error::Model weights or data files are tracked (listed above)."
             exit 1
           fi
 
-  notebooks:
-    name: Notebook validation (no execution)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements-ci.txt
-      - run: pip install -r requirements-ci.txt
-      # nbformat schema validation + per-notebook size budget; sizes, output
-      # counts and stored error outputs are written to the job summary.
-      # The notebooks are never executed in CI: they need PhysioNet / Drive /
-      # BigQuery data and GPU training.
-      - run: python scripts/check_notebooks.py
-
   test:
     name: Unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: requirements-ci.txt
-      - run: pip install -r requirements-ci.txt
-      - run: python -m pytest -q --cov=scripts --cov-report=xml --cov-report=term
+          cache-dependency-path: |
+            pyproject.toml
+            requirements-ci.txt
+      - run: pip install --index-url "$TORCH_INDEX_URL" torch==2.3.0
+      - run: pip install . -r requirements-ci.txt
+      # Synthetic data only. The strict-load test of the frozen run-4 weights runs only when
+      # KARDIOSENSE_RUN4_CHECKPOINT points at one of them; the weights are not published here.
+      - run: python -m pytest -q --cov=kardiosense_research --cov-report=xml --cov-report=term
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: coverage
           path: coverage.xml
           if-no-files-found: ignore
+
+  smoke:
+    name: Smoke run (synthetic data, CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install --index-url "$TORCH_INDEX_URL" torch==2.3.0
+      - run: pip install .
+      # Every step once: caches, label-mask check, two seeds for one epoch, held-out scoring,
+      # lead-set rule, predict (WFDB and CSV, flat record refused), structured fit and scoring.
+      - run: kardiosense smoke --workdir smoke-run
+
+  kubernetes:
+    name: Kubernetes manifests (render and validate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      # Go verifies the module checksum against the public checksum database.
+      - run: go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7
+      - name: Render base and overlays
+        run: |
+          mkdir -p rendered
+          for target in base overlays/smoke overlays/gpu; do
+            name="$(basename "$target")"
+            kubectl kustomize "k8s/$target" > "rendered/$name.yaml"
+          done
+          grep -c "^kind:" rendered/*.yaml
+      - name: Validate against the Kubernetes schemas
+        run: |
+          "$(go env GOPATH)/bin/kubeconform" -strict -summary -kubernetes-version 1.30.0 rendered/*.yaml

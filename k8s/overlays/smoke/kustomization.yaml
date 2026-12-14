@@ -1,0 +1,16 @@
+# Smoke run: the same Job runs `kardiosense smoke` (synthetic data, CPU, no download). It finishes in
+# a few minutes and needs under 1 GB of RAM. Use it to check a cluster before the full run.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+patches:
+  - path: job-smoke.yaml
+  - target:
+      kind: PersistentVolumeClaim
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 1Gi

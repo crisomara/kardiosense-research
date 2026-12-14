@@ -1,31 +1,62 @@
 # References
 
-Every dataset referenced by this codebase. Software library citations are included for completeness; the dataset citations are the ones that matter for reproducing or citing a result.
+Datasets first: they are the citations that matter for reproducing or citing a result. Licences
+and data use terms are in `NOTICE.md`.
 
-## Datasets
+## ECG datasets
 
-**PTB-XL** (notebooks 01 and 02)
-- Wagner, P., Strodthoff, N., Bousseljot, R.-D., Kreiseler, D., Lunze, F. I., Samek, W., & Schaeffter, T. (2020). PTB-XL: A large publicly available ECG dataset. *Scientific Data*, 7, 154. https://doi.org/10.1038/s41597-020-0495-6
-- Wagner, P., Strodthoff, N., Bousseljot, R., Samek, W., & Schaeffter, T. (2020). PTB-XL, a large publicly available electrocardiography dataset (version 1.0.3). PhysioNet. https://doi.org/10.13026/qgmg-0d46
+- **PTB-XL.** Wagner P, Strodthoff N, Bousseljot R, Samek W, Schaeffter T. PTB-XL, a large publicly
+  available electrocardiography dataset (version 1.0.3). PhysioNet, 2022.
+  https://doi.org/10.13026/kfzx-aw45. Wagner P, et al. PTB-XL, a large publicly available
+  electrocardiography dataset. Scientific Data 7, 154 (2020).
+  https://doi.org/10.1038/s41597-020-0495-6
+- **CODE-15%.** Ribeiro AH, Paixao GMM, Lima EM, Horta Ribeiro M, Pinto Filho MM, Gomes PR,
+  Oliveira DM, Meira Jr W. CODE-15%: a large scale annotated dataset of 12-lead ECGs (version
+  1.0.0). Zenodo, 2021. https://doi.org/10.5281/zenodo.4916206
+- **CODE-test.** Ribeiro AH, Ribeiro MH, Paixao GM, et al. CODE-test: An annotated 12-lead ECG
+  dataset (version 1.0.3). Zenodo, 2020. https://doi.org/10.5281/zenodo.3765780. Ribeiro AH, et
+  al. Automatic diagnosis of the 12-lead ECG using a deep neural network. Nature Communications 11,
+  1760 (2020). https://doi.org/10.1038/s41467-020-15432-4
+- **SaMi-Trop.** Ribeiro ALP, Ribeiro AH, Paixao GMM, et al. Sami-Trop: 12-lead ECG traces with
+  age and mortality annotations (version 1.0.0). Zenodo, 2021.
+  https://doi.org/10.5281/zenodo.4905618
+- **PhysioNet/CinC Challenge 2021** (CPSC 2018, CPSC 2018 extra, Georgia, INCART). Reyna M, Sadr
+  N, Gu A, Perez Alday EA, Liu C, Seyedi S, Shah A, Clifford G. Will Two Do? Varying Dimensions in
+  Electrocardiography: The PhysioNet/Computing in Cardiology Challenge 2021 (version 1.0.3).
+  PhysioNet, 2022. https://doi.org/10.13026/34va-7q14
+- **Chapman-Shaoxing and Ningbo.** Zheng J, Guo H, Chu H. A large scale 12-lead
+  electrocardiogram database for arrhythmia study (version 1.0.0). PhysioNet, 2022.
+  https://doi.org/10.13026/wgex-er52. Zheng J, et al. Optimal Multi-Stage Arrhythmia
+  Classification Approach. Scientific Reports 10 (2020).
+- **PhysioNet/CinC Challenge 2017.** Clifford GD, Liu C, Moody B, Lehman LH, Silva I, Li Q,
+  Johnson AE, Mark RG. AF classification from a short single lead ECG recording: The
+  PhysioNet/Computing in Cardiology Challenge 2017. Computing in Cardiology 2017.
+  https://doi.org/10.22489/CinC.2017.065-469. Data: https://doi.org/10.13026/d3hm-sf11
+- **SPH.** Liu H, et al. A large-scale multi-label 12-lead electrocardiogram database with
+  standardized diagnostic statements. Scientific Data 9, 272 (2022).
+  https://doi.org/10.1038/s41597-022-01403-5. Data: https://doi.org/10.6084/m9.figshare.c.5779802.v1
+- **PhysioNet resource.** Goldberger AL, Amaral LAN, Glass L, Hausdorff JM, Ivanov PC, Mark RG,
+  Mietus JE, Moody GB, Peng CK, Stanley HE. PhysioBank, PhysioToolkit, and PhysioNet: Components of
+  a new research resource for complex physiologic signals. Circulation 101(23), e215-e220 (2000).
+  https://doi.org/10.1161/01.CIR.101.23.e215
 
-**CODE-15%** (notebook 02b, external validation)
-- Ribeiro, A. H., Paixão, G. M. M., Lima, E. M., Ribeiro, M. H., Pinto Filho, M. M., Gomes, P. R., Oliveira, D. M., & Meira Jr., W. CODE-15%: a large scale annotated dataset of 12-lead ECGs. Zenodo. https://doi.org/10.5281/zenodo.4916206
-- Companion model paper: Ribeiro, A. H., Ribeiro, M. H., Paixão, G. M. M., et al. (2020). Automatic diagnosis of the 12-lead ECG using a deep neural network. *Nature Communications*, 11, 1760. https://doi.org/10.1038/s41467-020-15432-4
+## NHANES and mortality follow-up
 
-**NHANES** (notebook 03, clinical risk-factor branch)
-- Centers for Disease Control and Prevention (CDC), National Center for Health Statistics (NCHS). National Health and Nutrition Examination Survey Data. Hyattsville, MD: U.S. Department of Health and Human Services, CDC.
+- Centers for Disease Control and Prevention (CDC), National Center for Health Statistics (NCHS).
+  National Health and Nutrition Examination Survey Data, 1999-2014. Hyattsville, MD: U.S.
+  Department of Health and Human Services, Centers for Disease Control and Prevention.
+- National Center for Health Statistics. Office of Analysis and Epidemiology. Public-use Linked
+  Mortality Files, 2019. Hyattsville, Maryland.
+  https://www.cdc.gov/nchs/data-linkage/mortality-public.htm
 
-**MIMIC-IV-ECG** (notebook 02d, external validation attempt; see `MODEL_CARD.md` for its current access-blocked status)
-- Gow, B., Pollard, T., Nathanson, L. A., Johnson, A., Moody, B., Fernandes, C., Greenbaum, N., Waks, J. W., Eslami, P., Carbonati, T., Chaudhari, A., Herbst, E., Moukheiber, D., Berkowitz, S., Mark, R., & Horng, S. (2023). MIMIC-IV-ECG: Diagnostic Electrocardiogram Matched Subset (version 1.0). PhysioNet. https://doi.org/10.13026/4nqg-sb35
+## Methods and software
 
-**PhysioNet resource citation** (required alongside the above for PTB-XL and MIMIC-IV, both PhysioNet-hosted)
-- Goldberger, A. L., Amaral, L. A. N., Glass, L., Hausdorff, J. M., Ivanov, P. Ch., Mark, R. G., Mietus, J. E., Moody, G. B., Peng, C. K., & Stanley, H. E. (2000). PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research resource for complex physiologic signals. *Circulation*, 101(23), e215-e220. https://doi.org/10.1161/01.CIR.101.23.e215
-
-## Software
-
-- Paszke, A., et al. (2019). PyTorch: An imperative style, high-performance deep learning library. *NeurIPS 2019*.
-- Chen, T., & Guestrin, C. (2016). XGBoost: A scalable tree boosting system. *KDD '16*. https://doi.org/10.1145/2939672.2939785
-- Lundberg, S. M., & Lee, S.-I. (2017). A unified approach to interpreting model predictions. *NeurIPS 2017*.
-- Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825-2830.
-- Makowski, D., Pham, T., Lau, Z. J., Brammer, J. C., Lespinasse, F., Pham, H., Schölzel, C., & Chen, S. A. (2021). NeuroKit2: A Python toolbox for neurophysiological signal processing. *Behavior Research Methods*, 53(4), 1689-1696. https://doi.org/10.3758/s13428-020-01516-y
-- WFDB software package: cite via the PhysioNet resource citation above (Goldberger et al., 2000).
+- Paszke A, et al. PyTorch: An imperative style, high-performance deep learning library. NeurIPS
+  2019.
+- Pedregosa F, et al. Scikit-learn: Machine learning in Python. Journal of Machine Learning
+  Research 12, 2825-2830 (2011).
+- Akiba T, Sano S, Yanase T, Ohta T, Koyama M. Optuna: A next-generation hyperparameter
+  optimization framework. KDD 2019. https://doi.org/10.1145/3292500.3330701
+- Platt J. Probabilistic outputs for support vector machines and comparisons to regularized
+  likelihood methods. In: Advances in Large Margin Classifiers. MIT Press, 1999.
+- WFDB software package: cite through the PhysioNet resource citation above.

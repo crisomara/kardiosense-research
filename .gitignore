@@ -1,19 +1,36 @@
-*.pt
-*.pkl
-*.h5
-*.npz
-*.csv
-checkpoints/
-datasets/
-.env
-.ipynb_checkpoints/
+# Python and tooling
 __pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
 .coverage
 coverage.xml
 .pytest_cache/
 .ruff_cache/
+.env
 
-# Trained weights and exported models are never published here.
+# Data, caches and run outputs: keep them outside the repository or in these folders.
+/data/
+/outputs/
+/raw/
+/caches/
+/checkpoints/
+/datasets/
+*.part
+*.zip
+*.tar
+*.tar.gz
+*.xpt
+*.dat
+*.hea
+*.mat
+*.edf
+*.db
+
+# Trained weights and data arrays are never published here.
+*.pt
 *.pth
 *.ckpt
 *.safetensors
@@ -21,8 +38,11 @@ coverage.xml
 *.tflite
 *.pb
 *.keras
-*.hdf5
+*.pkl
 *.joblib
+*.h5
+*.hdf5
+*.npz
 *.npy
 *.parquet
-tf_saved_model/
+*.csv

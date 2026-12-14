@@ -1,53 +1,127 @@
-# Model card: KardioSense ECG and clinical fusion
+# Model card
 
-Following the reporting structure recommended by MI-CLAIM (Minimum Information About Clinical AI Modeling).
+Two models are trained by this code: the run-4 lead-agnostic ECG backbone and the structured
+office risk model. Both are research models. Neither is a medical device, and neither has been
+validated for clinical use. Numbers below come from `REPRODUCING.md`, which names the source of
+each one.
 
-## Intended use
+## 1. Run-4 ECG backbone
 
-- **Primary use case:** Screening-level myocardial infarction (MI) detection from reduced-lead ECG (down to single-lead) in low-resource settings where full 12-lead acquisition or specialist interpretation is not readily available.
-- **Not intended for:** Standalone diagnosis, replacing a clinician's ECG interpretation, or use on populations outside the age/demographic ranges represented in the training and validation data described below.
-- **Output:** Per-class probability for NORM, MI, AFIB, STTC, CD from ECG; a separate 10-year CVD risk estimate from clinical risk factors; a fused risk score combining both when clinical data is available.
+### What it is
 
-## Model architecture (public, see `notebooks/`)
+- Input: a 10 s ECG at 500 Hz in the 12-lead order I, II, III, aVR, aVL, aVF, V1 to V6, any subset
+  of leads present, plus a 12-value presence mask. Absent leads are zeros.
+- Preprocessing: resample the whole record to 500 Hz, keep the first 5,000 samples (or pad the end
+  with zeros), band-pass 0.5 to 40 Hz, notch 50 Hz, z-score each lead. A lead whose standard
+  deviation is below 1e-3 counts as absent; still runs at either end are set to zero.
+- Network: a 1-D convolutional stem and four residual blocks, multi-head self-attention, attention
+  pooling to a 256-value embedding, the lead mask projected and joined to it, and a two-layer head.
+  2,241,512 parameters (`models/ecg.py`).
+- Outputs: probabilities for NORM, MI, AFIB, STTC, CD and HYP. The network also has a
+  CARDIOMYOPATHY output. It was never trained (every label for it is masked) and `predict` never
+  returns it.
+- Training: the run-4 recipe in `configs/run4.json`: masked binary cross-entropy (unlabelled
+  classes do not count), AdamW, 25 epochs, random lead subsets and lead sets during training so one
+  model serves any lead subset, three seeds (42, 43, 44), best epoch chosen on validation.
 
-- **ECG branch:** ResNet-1D stem + residual blocks → BiLSTM (×2) → multi-head self-attention → attention pooling → lead-mask-conditioned classifier head. Trained with random lead masking so the same weights degrade gracefully from 12-lead down to 1-lead input.
-- **Clinical branch:** XGBoost gradient-boosted trees over standard cardiovascular risk factors (age, sex, BP, BMI, smoking, lipids, HbA1c where available).
-- **Fusion:** Cross-attention gate combining the 256-dim ECG embedding with the clinical branch's output.
+### Training and test data
 
-Full architecture code and the training and evaluation harness are in `notebooks/`. Only the trained weights are withheld (see "What is not in this repository" below).
+Training pool (428,171 records before the 90/10 patient-level split): PTB-XL, CODE-15%, CPSC 2018
+and its extra set, Chapman-Shaoxing and Ningbo, SaMi-Trop and PhysioNet/CinC 2017. Held out, never
+trained on: Georgia, SPH, CODE-test and INCART. Each source labels only some classes; the loss
+ignores a class a source did not label. Recording sites are in Germany, Brazil, China, Russia and
+the United States. No source is from sub-Saharan Africa. Details and licences: `REPRODUCING.md`
+section 2 and `NOTICE.md`.
 
-## Training data provenance
+### Results (held out, 12 leads, mean of three seeds)
 
-| Dataset | Role | Population |
+| Class | Georgia | SPH |
 |---|---|---|
-| PTB-XL | ECG model training + internal test | Germany, Schiller AG hardware, cardiologist-labeled |
-| CODE-15% | External validation | Brazil, Tecnomed/Nihon Kohden hardware, algorithm-assisted labels |
-| MIMIC-IV-ECG | External validation (blocked, see limitations) | USA, GE/Philips hardware, ICD-10 + cardiologist labels |
-| NHANES | Clinical risk-factor branch training | USA, cross-sectional survey |
-| Fusion training data | Fusion gate training | **Synthetic**, see the limitation below |
+| NORM | 0.871 | 0.906 |
+| MI | not scored (7 positives) | 0.974 |
+| AFIB | 0.942 | 1.000 (see limits) |
+| STTC | 0.845 | 0.953 |
+| CD | 0.934 | 0.921 |
+| HYP | 0.659 | 0.942 |
 
-MI prevalence and AUC targets, per-notebook, are documented in each notebook's own markdown cells.
+AUROC with 95 % intervals, per-seed values and CODE-test are in `REPRODUCING.md` section 5. The
+pre-registered lead-set rule recommends leads I, II and V2 (R3_anterior). With that set, AFIB on
+Georgia is 0.938, and the drop from 12 leads is at most 0.009 for MI, CD and HYP.
 
-## Known failure modes and limitations
+### Intended use
 
-- **AFib internal/external discrepancy:** A small internal test sample (2–15 AFib cases) produces a saturated AUC (1.000). This is a small-sample artefact, not evidence of leakage, but it means the internal AFib number should not be read as a stable estimate. The external (CODE-15%) AFib AUC is the more reliable estimate of real-world performance.
-- **STTC external validation:** Fails its target AUC on CODE-15% external validation. This is reported, not hidden.
-- **Fusion model trained on synthetic data:** The ECG+clinical fusion gate (`notebooks/04_fusion_architecture.ipynb`) is trained on synthetically paired ECG/clinical records, printed explicitly in that notebook's own output. It has not yet been validated on genuinely paired real-world ECG and clinical data; see the MIMIC-IV status below.
-- **MIMIC-IV external validation blocked:** `notebooks/02d_fusion_external_mimic.ipynb` documents an access-denied error (table-level BigQuery permission gap) rather than a completed validation. No claims in this repository or an associated manuscript should describe MIMIC-IV validation as complete.
-- **No confidence intervals yet:** AUCs throughout the notebook set are point estimates. Bootstrap confidence intervals are a planned addition, not yet implemented.
-- **Reproducibility:** the notebooks do not pin their package versions in Colab (the Docker images do, see `DOCKER.md`), and fixed seeds do not guarantee bit-identical results across different hardware/library versions since several components are retrained from scratch rather than loaded from fixed weights. See `REPRODUCING.md` for the full run order and caveats before expecting exact numeric reproduction.
+Research only: to study how a single network behaves across lead subsets and data sources, and to
+check the reported results. Not for diagnosing, triaging or treating anyone.
 
-## What is not in this repository
+### Known limits
 
-- Trained model weights (`.pt` / `.pkl` checkpoints): available on request under a signed research-use, non-commercial licence.
-- Production mobile app, backend API, and deployment/business logic.
-- The African field ECG pilot notebook and any of its data or outputs: withheld pending institutional ethics and consent approval, whatever the licence of this code.
-- Pricing, business model, or investor material.
+- **No signal-quality gate.** The model has no "not an ECG" output. It scores noise, a detached
+  lead or an empty recording as if it were a heart rhythm, and it can call disease on them. On
+  random Gaussian input the frozen seed-43 checkpoint gave MI probabilities of 0.747 and 0.657
+  (`torch.manual_seed(0)`, `randn(2, 12, 5000)`, checked on 30 Nov 2026). Any use on real devices
+  needs a quality check that refuses recordings without clear heartbeats before the model runs.
+  This package does not include one. `predict` only refuses records where every lead is flat or
+  missing, and prints a warning with every result.
+- **Thresholds are not calibrated for any population.** `predict` calls a class at probability
+  0.5. That cut-off was not tuned for any population, and the probabilities did not transfer
+  between sources (they shifted on Georgia).
+- **HYP is weak on Georgia (0.659)** because the per-lead z-score removes absolute voltage, which
+  voltage criteria for hypertrophy rely on.
+- **MI could not be tested on Georgia**, which has 7 infarction labels. The MI result rests on SPH.
+- **SPH labels** are one hospital's reads on one device type; the SPH AFIB value of 1.000 should
+  not be read as typical.
+- **Source signature.** A linear probe on the 256-value embedding still recovered which training
+  source a record came from at a balanced accuracy of about 0.62 against a chance level of 0.20
+  (run-4 report). The model has not fully separated disease from recording setup.
+- **Fewer leads, lower accuracy.** Results with fewer than 12 leads depend on which leads are
+  present; two-lead sets lose up to 0.08 AUROC for MI (`REPRODUCING.md` section 5).
+- **Population.** No training or test data come from Africa or from wearable or single-lead
+  consumer devices other than the CinC 2017 rhythm strips.
 
-## Citations
+## 2. Structured office model
 
-See `REFERENCES.md` for full citations for every dataset used (PTB-XL, CODE-15%, NHANES, MIMIC-IV-ECG) and the key software libraries this code depends on.
+### What it is
 
-## Reporting standards
+- Inputs: age (years), sex (1 male, 0 female), systolic and diastolic blood pressure (mmHg, mean of
+  two seated readings), BMI (kg/m^2), current smoking, ever smoking and diabetes (0 or 1).
+  Optional: fasting glucose in mmol/L (7.0 or more sets diabetes to 1) and prior cardiovascular
+  disease (0 or 1).
+- Model: logistic regression (L2) on the eight inputs plus age squared and log systolic pressure,
+  standardised, with Platt calibration. Output: probability of cardiovascular death within 10
+  years, and relative risk against a peer of the same age and sex.
+- Decision rules: refer when prior cardiovascular disease is reported, the probability is at least
+  0.01502, or the relative risk is at least 3; recheck when the relative risk is at least 2, an
+  input was out of range and clipped, or a required input was missing; reassure otherwise.
 
-This work is being prepared for reporting under TRIPOD+AI and PROBAST+AI. The architecture and evaluation code in this repository is published specifically to satisfy the full-transparency expectations of those standards.
+### Data and results
+
+NHANES 1999-2000 to 2007-2008 linked to the 2019 public-use mortality files, ages 30 to 79,
+people with prevalent cardiovascular disease excluded: 14,780 people and 332 cardiovascular
+deaths within 10 years. Test AUROC 0.811 (54 events), Brier score 0.023. At the refer threshold
+the test sensitivity is 0.833 and specificity 0.710. Full table and source: `REPRODUCING.md`
+section 5.
+
+### Intended use
+
+Research only: to study a measured-input office risk model and to check the reported results.
+
+### Known limits
+
+- **Population.** Fitted and tested on the US population surveyed by NHANES between 1999 and 2008.
+  It has not been validated against outcomes in any African population. Its probabilities are
+  calibrated to US cardiovascular deaths in that period.
+- **Peer baseline.** The relative risk here compares with an NHANES-fitted peer. A deployment that
+  compares with another population's peer gets different relative risks; on the six fixed test
+  cases in the contract, two decisions changed when a survey-based peer from another population
+  was used.
+- **Units.** Fasting glucose must be in mmol/L. A value in mg/dL (for example 95) is read as 95
+  mmol/L and sets diabetes to 1. There is no unit check.
+- **Missing inputs** are filled with the training median and force at least a recheck.
+- **Public-use mortality data** contain perturbed values for some decedents (`NOTICE.md`).
+
+## 3. What is not in this repository
+
+- Trained weights and the fitted structured contract. They can be rebuilt from public data with
+  this code (`REPRODUCING.md`).
+- Datasets and per-record outputs.
+- The product: app, backend, signal-quality gate and lead rules used in any deployment.

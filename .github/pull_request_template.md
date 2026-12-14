@@ -5,9 +5,9 @@
 ## How it was checked
 
 - [ ] The commit hooks pass (or the CI check on this pull request is green)
-- [ ] `python -m pytest` passes; tests added or updated for changes to `scripts/`
-- [ ] No model weights, datasets, per-record rows, secrets or local paths, including in notebook outputs
-- [ ] If a reported result can change, the notebook and the number are named below
+- [ ] `python -m pytest -q` and `kardiosense smoke` pass; tests added or updated for code changes
+- [ ] No model weights, datasets, per-record rows, secrets or local paths
+- [ ] If a reported result can change, the number in `REPRODUCING.md` is named below
 
 ## For the reviewer
 
