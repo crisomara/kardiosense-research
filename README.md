@@ -130,7 +130,8 @@ torch is held at 2.3.0, the version this package is tested with. That release ha
 advisories, including two about loading untrusted checkpoint files. Only load checkpoints you
 trained yourself or obtained from a source you trust. `kardiosense predict --require-frozen`
 refuses any file whose SHA-256 is not one of the three frozen run-4 checkpoints before loading it.
-The security workflow reports torch advisories without failing; every other pin must be clean.
+In the security workflow, pip-audit reports torch advisories without failing and every other pin
+must be clean. Dependency review does fail on a pull request that adds or changes the torch pin.
 
 ## Licence and permitted use
 
