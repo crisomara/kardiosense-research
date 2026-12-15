@@ -58,8 +58,9 @@ check the reported results. Not for diagnosing, triaging or treating anyone.
 
 - **No signal-quality gate.** The model has no "not an ECG" output. It scores noise, a detached
   lead or an empty recording as if it were a heart rhythm, and it can call disease on them. On
-  random Gaussian input the frozen seed-43 checkpoint gave MI probabilities of 0.747 and 0.657
-  (`torch.manual_seed(0)`, `randn(2, 12, 5000)`, checked on 30 Nov 2026). Any use on real devices
+  random Gaussian input the frozen seed-43 checkpoint gave an MI probability of 0.747 with all 12
+  leads present and 0.657 with only leads I, II and III present (`torch.manual_seed(0)`,
+  `randn(2, 12, 5000)`, records 1 and 2, the absent leads of record 2 set to zero). Any use on real devices
   needs a quality check that refuses recordings without clear heartbeats before the model runs.
   This package does not include one. `predict` only refuses records where every lead is flat or
   missing, and prints a warning with every result.
