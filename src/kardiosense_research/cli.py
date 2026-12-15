@@ -7,7 +7,7 @@ ECG backbone
   train            train every seed of the run-4 recipe
   evaluate         score validation and the held-out caches under every lead configuration
   choose-leads     apply the pre-registered lead-set rule to the evaluate output
-  verify-weights   check checkpoint files against the frozen run-4 record and load them strictly
+  verify-weights   load checkpoint files strictly and compare them with the frozen run-4 record
   predict          score one ECG record (WFDB, CSV or .npy)
 Structured office model
   nhanes-fetch     download the NHANES and Linked Mortality files (about 185 MB)
@@ -207,15 +207,25 @@ def cmd_verify_weights(args) -> int:
                 }
             )
         )
-        ok &= entry is not None
+        ok &= entry is not None or not args.require_frozen
     return 0 if ok else 1
 
 
 def cmd_predict(args) -> int:
-    from kardiosense_research.inference.ecg import ECGPredictor, UnusableRecordError
+    from kardiosense_research.inference.ecg import (
+        ECGPredictor,
+        NotFrozenError,
+        UnusableRecordError,
+    )
     from kardiosense_research.inference.readers import read_record
 
-    predictor = ECGPredictor(args.weights, require_frozen=args.require_frozen, device=args.device)
+    try:
+        predictor = ECGPredictor(
+            args.weights, require_frozen=args.require_frozen, device=args.device
+        )
+    except NotFrozenError as error:
+        print(json.dumps({"weights": args.weights, "refused": str(error)}))
+        return 1
     for c in predictor.checkpoints:
         if c["frozen_run4_seed"] is None:
             print(f"note: {c['file']} is not one of the frozen run-4 checkpoints", file=sys.stderr)
@@ -306,11 +316,14 @@ def _common(p, cache=True, ckpt=False, results=False):
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from kardiosense_research import __version__
+
     parser = argparse.ArgumentParser(
         prog="kardiosense",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("fetch", help="download the public ECG datasets")
@@ -382,15 +395,29 @@ def build_parser() -> argparse.ArgumentParser:
         p.set_defaults(func=func)
 
     p = sub.add_parser("choose-leads", help="apply the lead-set rule")
-    p.add_argument("--results", required=True)
-    p.add_argument("--lead-config")
+    p.add_argument("--results", required=True, help="the --results folder `evaluate` wrote")
+    p.add_argument(
+        "--lead-config", help="lead configuration JSON (default: the packaged run-4 file)"
+    )
     p.add_argument("--bootstrap", type=int, help="resamples (default: the rule's 2000)")
     p.add_argument("--source", help="override the rule's decision source")
     p.add_argument("--write", help="also write the decision as JSON")
     p.set_defaults(func=cmd_choose_leads)
 
-    p = sub.add_parser("verify-weights", help="check checkpoints against the frozen run-4 record")
-    p.add_argument("weights", nargs="+")
+    p = sub.add_parser(
+        "verify-weights",
+        help="load checkpoints strictly and compare them with the frozen run-4 record",
+        description="Prints one JSON line per file. For a checkpoint you trained, read strict_load "
+        "and recipe_equals_frozen: a retrain is never bit-identical, so frozen_run4_seed is null. "
+        "Exit 0 when every file loads strictly; with --require-frozen, exit 1 unless every file "
+        "is one of the three frozen run-4 checkpoints (by SHA-256).",
+    )
+    p.add_argument("weights", nargs="+", help="checkpoint file(s) to check")
+    p.add_argument(
+        "--require-frozen",
+        action="store_true",
+        help="exit 1 unless every file is one of the frozen run-4 checkpoints",
+    )
     p.set_defaults(func=cmd_verify_weights)
 
     p = sub.add_parser("predict", help="score one ECG record")
@@ -399,20 +426,31 @@ def build_parser() -> argparse.ArgumentParser:
         "--weights", nargs="+", required=True, help="checkpoint file(s); several are averaged"
     )
     p.add_argument("--fs", type=float, help="sampling rate in Hz (required for CSV and .npy)")
-    p.add_argument("--leads", help="comma-separated lead names (required for .npy)")
-    p.add_argument("--threshold", type=float, default=0.5)
+    p.add_argument(
+        "--leads",
+        help="comma-separated lead names in channel order: required for .npy, and renames the "
+        "channels of a WFDB or CSV record (for example --leads I for a one-lead strip named ECG)",
+    )
+    p.add_argument(
+        "--threshold",
+        type=float,
+        default=0.5,
+        help="probability at which a class is called (default 0.5, not a validated operating point)",
+    )
     p.add_argument(
         "--require-frozen",
         action="store_true",
-        help="refuse weights that are not a frozen run-4 checkpoint",
+        help="refuse weights that are not a frozen run-4 checkpoint (exit 1, before loading)",
     )
     p.add_argument("--embedding", action="store_true", help="also return the 256-d embedding")
-    p.add_argument("--device", default="cpu")
+    p.add_argument("--device", default="cpu", help="cpu or cuda (default cpu)")
     p.add_argument("--out", help="also write the JSON result here")
     p.set_defaults(func=cmd_predict)
 
     p = sub.add_parser("nhanes-fetch", help="download NHANES and Linked Mortality files")
-    p.add_argument("--data-dir", required=True)
+    p.add_argument(
+        "--data-dir", required=True, help="folder for the NHANES .XPT and mortality .dat files"
+    )
     p.set_defaults(func=cmd_nhanes_fetch)
 
     p = sub.add_parser("structured-fit", help="fit the structured office model")
@@ -421,7 +459,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", required=True, help="folder for structured_contract.json and the manifest"
     )
     p.add_argument("--trials", type=int, default=20, help="Optuna trials (default 20)")
-    p.add_argument("--seed", type=int, default=42)
+    p.add_argument(
+        "--seed", type=int, default=42, help="seed of the C search folds and sampler (default 42)"
+    )
     p.add_argument("--C", type=float, default=None, help="skip the search and use this C")
     p.set_defaults(func=cmd_structured_fit)
 
@@ -432,7 +472,9 @@ def build_parser() -> argparse.ArgumentParser:
         "bmi (kg/m^2), smoking_current, smoking_ever, diabetes (0/1); optional "
         "fasting_glucose in mmol/L (not mg/dL) and prior_cvd (0/1).",
     )
-    p.add_argument("--contract", required=True)
+    p.add_argument(
+        "--contract", required=True, help="structured_contract.json written by structured-fit"
+    )
     p.add_argument("--input", required=True, help="JSON object or list of objects")
     p.add_argument(
         "--peer-baseline",

@@ -64,7 +64,7 @@ def download(url: str, target: Path, size: int | None = None, retries: int = 8) 
     target = Path(target)
     if target.exists() and target.stat().st_size > 0:
         if size is None or target.stat().st_size == size:
-            print(f"  ok       {target.name}")
+            print(f"  ok       {target.name}", flush=True)
             return
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
@@ -95,11 +95,13 @@ def download(url: str, target: Path, size: int | None = None, retries: int = 8) 
             if error.code in FATAL_HTTP_STATUS:
                 raise RuntimeError(f"{url}: HTTP {error.code}, not retried") from error
             wait = min(60, 2**attempt)
-            print(f"  retry {attempt}/{retries} for {target.name} in {wait}s: {error}")
+            print(f"  retry {attempt}/{retries} for {target.name} in {wait}s: {error}", flush=True)
             time.sleep(wait)
         except (OSError, http.client.HTTPException) as error:  # dropped or cut-short transfer
             wait = min(60, 2**attempt)
-            print(f"  retry {attempt}/{retries} for {target.name} in {wait}s: {error!r}")
+            print(
+                f"  retry {attempt}/{retries} for {target.name} in {wait}s: {error!r}", flush=True
+            )
             time.sleep(wait)
     else:
         raise RuntimeError(f"could not download {url} after {retries} attempts")
@@ -108,7 +110,7 @@ def download(url: str, target: Path, size: int | None = None, retries: int = 8) 
         part.unlink()  # a part file of the wrong length cannot be resumed
         raise RuntimeError(f"{target.name}: got {got} bytes, expected {size}; run fetch again")
     part.replace(target)
-    print(f"  done     {target.name} ({target.stat().st_size / 1e9:.2f} GB)")
+    print(f"  done     {target.name} ({target.stat().st_size / 1e9:.2f} GB)", flush=True)
 
 
 def zenodo_files(record: str, retries: int = 6) -> list[dict]:
@@ -122,7 +124,10 @@ def zenodo_files(record: str, retries: int = 6) -> list[dict]:
             if attempt == retries:
                 raise RuntimeError(f"could not list Zenodo record {record}: {error!r}") from error
             wait = min(60, 2**attempt)
-            print(f"  retry {attempt}/{retries} for the Zenodo file list in {wait}s: {error!r}")
+            print(
+                f"  retry {attempt}/{retries} for the Zenodo file list in {wait}s: {error!r}",
+                flush=True,
+            )
             time.sleep(wait)
     files = []
     for f in payload["files"]:
@@ -144,7 +149,10 @@ def fetch_zenodo(record: str, dest: Path, only: list[str] | None = None) -> list
     files = zenodo_files(record)
     if only:
         files = [f for f in files if any(fnmatch.fnmatch(f["name"], p) for p in only)]
-    print(f"Zenodo {record}: {len(files)} file(s), {sum(f['size'] for f in files) / 1e9:.2f} GB")
+    print(
+        f"Zenodo {record}: {len(files)} file(s), {sum(f['size'] for f in files) / 1e9:.2f} GB",
+        flush=True,
+    )
     out = []
     for f in files:
         target = dest / f["name"]
@@ -156,7 +164,10 @@ def fetch_zenodo(record: str, dest: Path, only: list[str] | None = None) -> list
             if not (target.exists() and verified.exists()):
                 download(f["url"], target, size=f["size"])
                 if file_digest(target, f["algo"]) != f["digest"]:
-                    print(f"  checksum mismatch for {f['name']}: deleting it and fetching again")
+                    print(
+                        f"  checksum mismatch for {f['name']}: deleting it and fetching again",
+                        flush=True,
+                    )
                     target.unlink()
                     continue
                 verified.write_text(f"{f['algo']}:{f['digest']}\n", encoding="utf-8")
@@ -180,7 +191,7 @@ def fetch_physionet_folders(base: str, folders: list[str], dest: Path) -> None:
     ]
     pending = [(folder, marker) for folder, marker in pending if not marker.exists()]
     if not pending:
-        print("  ok       every folder is mirrored")
+        print("  ok       every folder is mirrored", flush=True)
         return
     wget = shutil.which("wget")
     if wget is None:
@@ -251,10 +262,10 @@ def fetch_source(name: str, raw_dir: str | Path) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     finished = dest / FETCHED_MARKER
     if finished.exists():
-        print(f"== {name}: already fetched (delete {finished} to fetch it again)")
+        print(f"== {name}: already fetched (delete {finished} to fetch it again)", flush=True)
         return dest
     size = f"about {entry['download_gb']} GB" if entry["download_gb"] else "size not listed"
-    print(f"== {name}: {entry['title']} ({entry['licence']}), {size}")
+    print(f"== {name}: {entry['title']} ({entry['licence']}), {size}", flush=True)
     if entry["kind"] == "files":
         for filename, url in entry["files"]:
             target = dest / filename

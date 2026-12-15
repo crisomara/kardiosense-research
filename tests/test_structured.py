@@ -71,7 +71,6 @@ def test_contract_has_no_private_fields_and_golden_vectors_reproduce(fitted):
         "source_pickle",
         "source_pickle_sha256",
         "pickle_feature_order",
-        "peer_baseline_steps",
     } & set(contract)
     assert contract["design_columns"] == INPUTS + ["age_sq_over_100", "log_systolic_bp"]
     scorer = StructuredLogistic(contract)

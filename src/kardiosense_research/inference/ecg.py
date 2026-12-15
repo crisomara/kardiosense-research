@@ -7,7 +7,10 @@ Steps, in order:
    absent rather than present and empty. With no lead left, the record is refused.
 3. On the raw samples, a lead whose standard deviation is at most 1e-6 x (1 + mean |value|) is
    constant; it is zeroed after preprocessing (filtering turns a stuck non-zero lead into edge
-   artefacts that look like signal).
+   artefacts that look like signal). The test is computed in float64, so it does not depend on
+   how the samples sit in memory. The served path computes it in float32, so for a lead that
+   varies by less than about 1 microvolt the two can disagree; real ADC data never vary that
+   little.
 4. `preprocess_ecg` (resample to 500 Hz, 10 s, band-pass, notch, z-score), the 12-lead order, then
    `v31_model_input` (flat leads absent, flat edges zeroed). An all-absent result is refused.
 5. Absent leads are zero in the signal and the mask; sigmoid of the logits.
@@ -56,6 +59,10 @@ class UnusableRecordError(ValueError):
     """No lead the model reads carries a signal."""
 
 
+class NotFrozenError(ValueError):
+    """`require_frozen` was set and a checkpoint is not one of the frozen run-4 files."""
+
+
 def _is_flat(values: np.ndarray) -> bool:
     return not np.isfinite(values).all() or float(np.ptp(values)) == 0.0
 
@@ -77,7 +84,8 @@ def model_input(record: RawRecord) -> tuple[np.ndarray, np.ndarray, dict]:
         )
     raw = np.asarray(record.signal[:, live], dtype=np.float32)
     live_names = [names[i] for i in live]
-    constant = raw.std(axis=0) <= 1e-6 * (1.0 + np.abs(raw).mean(axis=0))
+    raw64 = raw.astype(np.float64)  # float32 sums depend on memory layout
+    constant = raw64.std(axis=0) <= 1e-6 * (1.0 + np.abs(raw64).mean(axis=0))
     cleaned = preprocess_ecg(raw, source_fs=record.fs, target_fs=SAMPLING_RATE_HZ)
     cleaned[:, constant] = 0.0
     signal, mask = select_leads_by_name(cleaned, live_names, LEAD_NAMES)
@@ -105,7 +113,9 @@ class ECGPredictor:
         for path in weights:
             entry = frozen_entry(path, frozen)
             if entry is None and require_frozen:
-                raise ValueError(f"{path}: SHA-256 matches none of the frozen run-4 checkpoints")
+                raise NotFrozenError(
+                    f"{path}: SHA-256 matches none of the frozen run-4 checkpoints"
+                )
             model, blob = load_checkpoint(path, device=device)
             self.models.append(model)
             self.suppressed |= set(blob.get("select_exclude") or ())

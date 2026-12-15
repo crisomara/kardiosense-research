@@ -27,6 +27,8 @@ run order and the expected results, before using or citing anything here.
 - The ECG model has no signal-quality check and no "not an ECG" output: it scores noise and empty
   recordings as if they were heart rhythms, and can call disease on them. Every `predict` result
   carries a warning saying so. See `MODEL_CARD.md`.
+- The ECG model gives many false findings. At the default cut-off of 0.5 it reports at least one
+  disease on 24 % to 38 % of normal held-out 12-lead records, and on more with fewer leads.
 
 ## Quick start
 
@@ -55,13 +57,23 @@ Volumes, the CUDA build and a full run are in `DOCKER.md`.
 
 ### With Kubernetes
 
+Read `DOCKER.md` first. The image is not in any registry: build it, then push it to a registry
+your cluster can pull from (and point the overlay at it with `kustomize edit set image`), or load
+it into a local kind cluster.
+
 ```bash
-kubectl apply -k k8s/overlays/smoke   # synthetic data, CPU, a few minutes
-kubectl apply -k k8s/overlays/gpu     # the full run on one NVIDIA GPU
+docker build -t kardiosense-research:4.0.0 .
+kind load docker-image kardiosense-research:4.0.0   # local kind cluster; otherwise push it
+
+kubectl apply -k k8s/overlays/smoke    # synthetic data, CPU, a few minutes
+kubectl delete -k k8s/overlays/smoke   # the full run reuses the Job and volume names
+kubectl apply -k k8s/overlays/gpu      # the full run on one NVIDIA GPU
 ```
 
 `k8s/base` holds the namespace, two volumes, the run-4 recipe as a ConfigMap and one Job that runs
-the whole pipeline. Details are in `DOCKER.md`.
+the whole pipeline. Both overlays create the same Job and volume names, so delete the smoke run
+before the full run. The GPU overlay uses the CUDA build of the image, tagged `4.0.0-cu121`
+(`DOCKER.md`).
 
 ## The full run
 
@@ -95,13 +107,17 @@ kardiosense predict record.csv --fs 500 --weights OUT/checkpoints/v31_backbone_r
 ```
 
 WFDB records, CSV files with a header row of lead names, and `.npy` arrays (with `--fs` and
-`--leads`) are read. Leads are matched by name; missing leads are allowed.
+`--leads`) are read. Leads are matched by name; missing leads are allowed. A record whose channels
+are not named in the 12-lead convention (a CinC 2017 strip names its one lead `ECG`) can be
+renamed in channel order with `--leads`, for example `--leads I`.
 
 ## What is not here, and why
 
 - **Trained weights.** None are published. Rebuild them with the full run above;
-  `kardiosense verify-weights` checks a checkpoint against the SHA-256 of the three frozen run-4
-  files recorded in `configs/frozen_backbone_run4.json`.
+  `kardiosense verify-weights` loads a checkpoint strictly into the packaged model and compares
+  it with the three frozen run-4 files recorded in
+  `src/kardiosense_research/configs/frozen_backbone_run4.json`. A retrain is never bit-identical,
+  so for your own checkpoint read `strict_load` and `recipe_equals_frozen`.
 - **Data.** No dataset, record or per-person row is stored here. Every dataset is downloaded from
   its publisher under its own terms (`NOTICE.md`).
 - **Product code.** The app, the backend, its signal-quality gate and its lead rules are not part
@@ -124,8 +140,6 @@ The code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 - Any commercial use needs written permission from Kardiasense Health Technologies first. That includes using the code, or anything built from it, in a product or service, and any use by or for a company.
 - To ask for permission, contact Kardiasense Health Technologies at [mail.cardiosense@gmail.com](mailto:mail.cardiosense@gmail.com).
 - Versions of this repository whose `LICENSE` file is the Apache License 2.0, including every version published before 25 October 2026, remain under that licence for anyone who received them. Versions whose `LICENSE` file is the PolyForm Noncommercial License 1.0.0 are under that licence.
-
-The earlier notebooks of this repository remain in its git history at commit 2393078.
 
 ## Documents
 

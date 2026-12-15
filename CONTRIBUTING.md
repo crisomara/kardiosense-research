@@ -47,7 +47,7 @@ pre-commit install
 | Every text file | UTF-8, LF line endings, a final newline, no trailing spaces | `.editorconfig` |
 | Secrets | No keys or passwords in commits | `.gitleaks.toml` |
 
-A rule is switched off for a file only in `ruff.toml`, with the reason next to it. A `# noqa` comment names the rule and says why. Keep each module short and focused; a change to the recipe goes in `configs/run4.json`, not in code.
+A rule is switched off for a file only in `ruff.toml`, with the reason next to it. A `# noqa` comment names the rule and says why. Keep each module short and focused; a change to the recipe goes in `src/kardiosense_research/configs/run4.json`, not in code.
 
 ## How it is checked
 

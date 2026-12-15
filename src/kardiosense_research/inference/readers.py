@@ -5,6 +5,10 @@ Supported:
   `wfdb.rdrecord`; physical units, names and rate come from the header.
 - CSV: a header row of lead names, one row per sample; `fs` is required.
 - NumPy `.npy`: a (samples, leads) array; `fs` and `leads` are required.
+
+For WFDB and CSV records, `leads` (optional) renames the channels in file order, for a record
+whose channels are not named in the 12-lead convention (a CinC 2017 strip names its one lead
+"ECG"; `--leads I` scores it as lead I, the slot the cache builder gives it).
 """
 
 from __future__ import annotations
@@ -67,8 +71,14 @@ def read_record(
     path: str | Path, fs: float | None = None, leads: list[str] | None = None
 ) -> RawRecord:
     suffix = Path(path).suffix.lower()
-    if suffix == ".csv":
-        return read_csv(path, fs)
     if suffix == ".npy":
         return read_npy(path, fs, leads)
-    return read_wfdb(path)
+    record = read_csv(path, fs) if suffix == ".csv" else read_wfdb(path)
+    if leads:
+        if len(leads) != record.signal.shape[1]:
+            raise ValueError(
+                f"{path}: --leads names {len(leads)} leads but the record has "
+                f"{record.signal.shape[1]} channels ({', '.join(record.lead_names)})"
+            )
+        record.lead_names = list(leads)
+    return record

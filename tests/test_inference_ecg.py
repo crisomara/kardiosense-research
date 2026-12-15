@@ -100,3 +100,58 @@ def test_cli_predict_writes_json_and_refuses_flat(weights, tmp_path, capsys):
     flat.write_text("I,II\n" + "0,0\n" * 5000)
     assert main(["predict", str(flat), "--fs", "500", "--weights", str(weights)]) == 2
     assert "refused" in capsys.readouterr().out
+
+
+def test_constant_lead_test_does_not_depend_on_memory_layout():
+    raw = synthetic.synthetic_ecg({"NORM": 1}, np.random.default_rng(7), fs=360)[:, :3].copy()
+    raw[:, 2] = 0.3 + 1e-7 * np.random.default_rng(8).standard_normal(len(raw))  # sub-microvolt
+    c_order = model_input(_record(["I", "II", "V3"], np.ascontiguousarray(raw), fs=360))
+    f_order = model_input(_record(["I", "II", "V3"], np.asfortranarray(raw), fs=360))
+    assert c_order[2]["leads_constant_zeroed"] == f_order[2]["leads_constant_zeroed"] == ["V3"]
+    assert np.array_equal(c_order[1], f_order[1]) and np.array_equal(c_order[0], f_order[0])
+
+
+def test_leads_option_renames_wfdb_and_csv_channels(weights, tmp_path):
+    import wfdb
+
+    strip = synthetic.synthetic_ecg({"AFIB": 1}, np.random.default_rng(9), fs=300)[:, :1]
+    wfdb.wrsamp(
+        "strip",
+        fs=300,
+        units=["mV"],
+        sig_name=["ECG"],
+        p_signal=strip.astype(np.float64),
+        fmt=["16"],
+        write_dir=str(tmp_path),
+    )
+    rec = tmp_path / "strip"
+    with pytest.raises(UnusableRecordError):
+        model_input(read_record(rec))  # "ECG" is not a lead name the model reads
+    out = ECGPredictor([weights]).predict(read_record(rec, leads=["I"]))
+    assert out["leads_used"] == ["I"]
+    csv_path = synthetic.write_csv_record(tmp_path / "x.csv", seed=10, lead_names=("I", "II"))
+    assert read_record(csv_path, fs=500, leads=["II", "I"]).lead_names == ["II", "I"]
+    with pytest.raises(ValueError, match="channels"):
+        read_record(rec, leads=["I", "II"])
+
+
+def test_cli_refuses_non_frozen_weights_in_one_line(weights, tmp_path, capsys):
+    rec = synthetic.write_wfdb_record(tmp_path, "nf_rec", seed=11)
+    assert main(["predict", str(rec), "--weights", str(weights), "--require-frozen"]) == 1
+    out = capsys.readouterr().out.strip()
+    assert len(out.splitlines()) == 1 and "frozen" in json.loads(out)["refused"]
+
+
+def test_cli_verify_weights_exit_codes(weights, capsys):
+    assert main(["verify-weights", str(weights)]) == 0
+    line = json.loads(capsys.readouterr().out.strip())
+    assert line["strict_load"] == "ok" and line["frozen_run4_seed"] is None
+    assert main(["verify-weights", str(weights), "--require-frozen"]) == 1
+
+
+def test_cli_version(capsys):
+    from kardiosense_research import __version__
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0 and __version__ in capsys.readouterr().out

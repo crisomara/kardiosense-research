@@ -20,9 +20,10 @@ each one.
 - Outputs: probabilities for NORM, MI, AFIB, STTC, CD and HYP. The network also has a
   CARDIOMYOPATHY output. It was never trained (every label for it is masked) and `predict` never
   returns it.
-- Training: the run-4 recipe in `configs/run4.json`: masked binary cross-entropy (unlabelled
-  classes do not count), AdamW, 25 epochs, random lead subsets and lead sets during training so one
-  model serves any lead subset, three seeds (42, 43, 44), best epoch chosen on validation.
+- Training: the run-4 recipe in `src/kardiosense_research/configs/run4.json`: masked binary
+  cross-entropy (unlabelled classes do not count), AdamW, 25 epochs, random lead subsets and lead
+  sets during training so one model serves any lead subset, three seeds (42, 43, 44), best epoch
+  chosen on validation.
 
 ### Training and test data
 
@@ -62,17 +63,25 @@ check the reported results. Not for diagnosing, triaging or treating anyone.
   needs a quality check that refuses recordings without clear heartbeats before the model runs.
   This package does not include one. `predict` only refuses records where every lead is flat or
   missing, and prints a warning with every result.
-- **Thresholds are not calibrated for any population.** `predict` calls a class at probability
-  0.5. That cut-off was not tuned for any population, and the probabilities did not transfer
-  between sources (they shifted on Georgia).
+- **Many false findings at 0.5.** `predict` calls a class at probability 0.5. At that cut-off the
+  seed-42 model gives at least one disease finding on 38.4 % of the normal records in Georgia and
+  24.0 % in SPH with 12 leads, and on 47.6 % and 31.0 % with leads I, II and V2. Most come from
+  STTC, MI, CD and HYP; AFIB is called on less than 1 % of them. Normal means labelled NORM by the
+  label crosswalk, so some of these records may hold an abnormality the crosswalk does not cover.
+  The full table is in `REPRODUCING.md` section 5.
+- **Thresholds are not calibrated for any population.** The 0.5 cut-off was not tuned, and
+  cut-offs do not carry over: cut-offs set on SPH to flag 10 % of normal records flagged 26.2 % in
+  Georgia with 12 leads. Any use on a new population needs cut-offs set on its own recordings.
 - **HYP is weak on Georgia (0.659)** because the per-lead z-score removes absolute voltage, which
   voltage criteria for hypertrophy rely on.
 - **MI could not be tested on Georgia**, which has 7 infarction labels. The MI result rests on SPH.
 - **SPH labels** are one hospital's reads on one device type; the SPH AFIB value of 1.000 should
   not be read as typical.
-- **Source signature.** A linear probe on the 256-value embedding still recovered which training
-  source a record came from at a balanced accuracy of about 0.62 against a chance level of 0.20
-  (run-4 report). The model has not fully separated disease from recording setup.
+- **Source signature.** The training sources differ in device, filtering and labelling practice,
+  and the model has not fully separated disease from recording setup. In the run-4 analysis a
+  linear probe on the 256-value embedding recovered the source family of a validation record at a
+  balanced accuracy of 0.62 (mean of three seeds), where chance is 0.20. Part of a score can
+  reflect where a record came from. The probe is not part of this package.
 - **Fewer leads, lower accuracy.** Results with fewer than 12 leads depend on which leads are
   present; two-lead sets lose up to 0.08 AUROC for MI (`REPRODUCING.md` section 5).
 - **Population.** No training or test data come from Africa or from wearable or single-lead
@@ -111,9 +120,8 @@ Research only: to study a measured-input office risk model and to check the repo
   It has not been validated against outcomes in any African population. Its probabilities are
   calibrated to US cardiovascular deaths in that period.
 - **Peer baseline.** The relative risk here compares with an NHANES-fitted peer. A deployment that
-  compares with another population's peer gets different relative risks; on the six fixed test
-  cases in the contract, two decisions changed when a survey-based peer from another population
-  was used.
+  compares with another population's peer gets different relative risks, and decisions that
+  depend on relative risk can change.
 - **Units.** Fasting glucose must be in mmol/L. A value in mg/dL (for example 95) is read as 95
   mmol/L and sets diabetes to 1. There is no unit check.
 - **Missing inputs** are filled with the training median and force at least a recheck.

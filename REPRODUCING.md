@@ -54,7 +54,7 @@ not from the Challenge 2021 `chapman_shaoxing` and `ningbo` folders.
 Disk: about 60 GB of raw data (CODE-15% zips are kept, other archives are unpacked and deleted),
 about 56 GB of caches, and up to 12 GB of scratch while one CODE-15% shard is built (an unpacked
 part plus the spill file). Raw data can be deleted once the caches exist. The structured model
-needs 56 NHANES and mortality files, 184,537,613 bytes in all (`configs/nhanes_files.json`).
+needs 56 NHANES and mortality files, 184,537,613 bytes in all (`src/kardiosense_research/configs/nhanes_files.json`).
 
 ## 3. Run order
 
@@ -78,6 +78,11 @@ kardiosense verify-weights OUT/checkpoints/v31_backbone_r4_seed42.pt
 kardiosense predict RECORD --weights OUT/checkpoints/v31_backbone_r4_seed42.pt
 kardiosense structured-predict --contract OUT/structured/structured_contract.json --input people.json
 ```
+
+`verify-weights` prints one JSON line per file and exits 0 when every file loads strictly into the
+packaged model. A retrain is never bit-identical to the frozen files, so on your own checkpoint
+`frozen_run4_seed` is null; the fields to read are `strict_load` and `recipe_equals_frozen`. With
+`--require-frozen` it exits 1 unless every file is one of the three frozen run-4 checkpoints.
 
 About `fetch` and `build-cache`:
 
@@ -142,17 +147,29 @@ Seed 42 alone, same source: Georgia NORM 0.8707, AFIB 0.9384, STTC 0.8453, CD 0.
 HYP 0.6581; SPH NORM 0.9012, MI 0.9745, AFIB 0.9998, STTC 0.9531, CD 0.9207, HYP 0.9390;
 CODE-test CD 0.9968.
 
+False findings at the default cut-off. Share of records labelled NORM that get at least one disease
+finding (MI, AFIB, STTC, CD or HYP at 0.5 or above), seed 42, with the range over seeds 42 to 44.
+Source: an exploratory analysis of the saved run-4 held-out scores, 30 Nov 2026. `evaluate` writes
+the per-record scores this share is computed from; no command in this package prints the table.
+
+| Source | Leads | NORM records | Any finding | MI | AFIB | STTC | CD | HYP | Seeds 42 to 44 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Georgia | 12 | 2,862 | 38.4 % | 14.5 % | 0.7 % | 17.6 % | 10.9 % | 9.9 % | 37.6 to 38.7 % |
+| Georgia | I, II, V2 | 2,862 | 47.6 % | 14.2 % | 0.8 % | 21.3 % | 11.6 % | 20.7 % | 46.1 to 47.6 % |
+| SPH | 12 | 17,005 | 24.0 % | 3.8 % | 0.1 % | 14.3 % | 5.1 % | 3.1 % | 23.1 to 24.0 % |
+| SPH | I, II, V2 | 17,005 | 31.0 % | 5.1 % | 0.1 % | 15.4 % | 8.9 % | 5.5 % | 29.0 to 31.0 % |
+
 Validation (in distribution, 12 leads, seed mean, same source): NORM 0.982, MI 0.961, AFIB 0.994,
 STTC 0.915, CD 0.977, HYP 0.876. Best epochs and their validation selection AUPRC (macro average
 precision without CARDIOMYOPATHY): seed 42 epoch 23 (0.7928), seed 43 epoch 25 (0.7892), seed 44
-epoch 24 (0.7938), from `configs/frozen_backbone_run4.json`.
+epoch 24 (0.7938), from `src/kardiosense_research/configs/frozen_backbone_run4.json`.
 
 Training time on one T4: 117.5, 128.3 and 136.9 minutes for seeds 42, 43 and 44 (run-4
 `run_manifest.json`).
 
-Lead-set choice (`configs/lead_configurations_run4.json`, paired bootstrap with 2,000
+Lead-set choice (`src/kardiosense_research/configs/lead_configurations_run4.json`, paired bootstrap with 2,000
 resamples; source: the run-4 lead decision record and `decision_set` in
-`configs/frozen_backbone_run4.json`):
+`src/kardiosense_research/configs/frozen_backbone_run4.json`):
 
 - R0 (I, II) fails: MI drop on SPH 0.080 [0.062, 0.099].
 - R2 (I, II, V5) fails: MI drop on SPH 0.061 [0.045, 0.077].
@@ -172,7 +189,7 @@ AFIB, 0.9384 to 0.9469), so a retrain should land within about 0.01 of the table
 
 Source: the manifest of the published fit (generated 20 Sep 2026). On 30 Nov 2026 `kardiosense
 nhanes-fetch` and `kardiosense structured-fit` from this package, run on freshly downloaded public
-files (every SHA-256 matched `configs/nhanes_files.json`), reproduced every value in this table to
+files (every SHA-256 matched `src/kardiosense_research/configs/nhanes_files.json`), reproduced every value in this table to
 the last digit with Python 3.11.9, scikit-learn 1.6.1 and optuna 5.0.0. The command writes them to
 `structured_fit_manifest.json`.
 
@@ -189,7 +206,7 @@ the last digit with Python 3.11.9, scikit-learn 1.6.1 and optuna 5.0.0. The comm
 | AUROC on the excluded cycles (temporal check) | 2009-10 at 8 years 0.849 (92 events); 2011-12 at 5 years 0.787 (46); 2013-14 at 5 years 0.797 (52) |
 
 These values hold with the pinned library versions. CDC sometimes re-releases a file; `nhanes-fetch`
-then warns that a SHA-256 differs from `configs/nhanes_files.json`, and the numbers may move.
+then warns that a SHA-256 differs from `src/kardiosense_research/configs/nhanes_files.json`, and the numbers may move.
 
 ## 6. Known caveats
 

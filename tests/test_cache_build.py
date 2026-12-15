@@ -87,11 +87,11 @@ def test_ptbxl_cache_afib_at_any_likelihood_groups_and_drop(tmp_path):
     with open(d / "ptbxl_database.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["ecg_id", "patient_id", "scp_codes", "filename_hr"])
-        w.writerow(["1", "15709.0", "{'AFIB': 0.0, 'IMI': 100.0}", "records500/00000/00001_hr"])
-        w.writerow(["2", "15709.0", "{'NORM': 100.0}", "records500/00000/00002_hr"])
-        w.writerow(["3", "13243.0", "{'IMI': 50.0}", "records500/00000/00003_hr"])
+        w.writerow(["1", "1.0", "{'AFIB': 0.0, 'IMI': 100.0}", "records500/00000/00001_hr"])
+        w.writerow(["2", "1.0", "{'NORM': 100.0}", "records500/00000/00002_hr"])
+        w.writerow(["3", "2.0", "{'IMI': 50.0}", "records500/00000/00003_hr"])
     c = _raw(build_wfdb.build_ptbxl_cache(d, tmp_path / "p.npz"))
-    assert list(c["ids"]) == ["1", "2"] and list(c["groups"]) == ["15709", "15709"]
+    assert list(c["ids"]) == ["1", "2"] and list(c["groups"]) == ["1", "1"]
     assert c["Y"][0, C["AFIB"]] == 1 and c["Y"][0, C["MI"]] == 1
     assert c["meta"]["skipped"] == {"no_positive_label": 1} and c["meta"]["n_patients"] == 1
 

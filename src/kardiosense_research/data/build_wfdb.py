@@ -160,7 +160,7 @@ def build_ptbxl_cache(
             continue
         if not finite_or_skip(sink, signal, row["ecg_id"]):
             continue
-        # patient_id is a float in the CSV ("15709.0"); normalise so one patient is one string.
+        # patient_id is a float in the CSV ("12345.0"); normalise so one patient is one string.
         group = str(int(float(row["patient_id"])))
         sink.add(signal, mask, labels, known, row["ecg_id"], group=group)
         if (i + 1) % progress_every == 0:
