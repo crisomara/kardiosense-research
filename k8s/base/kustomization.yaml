@@ -1,0 +1,35 @@
+# KardioSense research pipeline as one unit: a namespace, two volumes, the run-4 recipe and one
+# Job that runs fetch, build-cache, check, train, evaluate, choose-leads and the structured fit.
+#
+#   kubectl kustomize k8s/overlays/smoke   # synthetic data, CPU, a few minutes
+#   kubectl kustomize k8s/overlays/gpu     # the full run on one NVIDIA GPU
+#
+# The base on its own runs the full pipeline on CPU, which is far too slow to train; use the gpu
+# overlay for a real run. run4.json and lead_configurations_run4.json are copies of the files in
+# src/kardiosense_research/configs/ (tests/test_packaging.py checks they are identical).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kardiosense-research
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: kardiosense-research
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - pvc-data.yaml
+  - pvc-outputs.yaml
+  - job.yaml
+
+configMapGenerator:
+  - name: kardiosense-recipe
+    files:
+      - run4.json
+      - lead_configurations_run4.json
+
+# Point this at your registry: kustomize edit set image kardiosense-research=<registry>/<name>:<tag>
+images:
+  - name: kardiosense-research
+    newTag: 4.0.0

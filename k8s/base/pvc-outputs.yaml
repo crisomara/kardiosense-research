@@ -1,0 +1,11 @@
+# /outputs: checkpoints, scores, tables and the structured contract (well under 10 GB).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kardiosense-outputs
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

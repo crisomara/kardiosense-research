@@ -19,20 +19,20 @@ repos:
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict
-      # Notebooks are allowed up to 5 MB (scripts/check_notebooks.py).
+      # No file over 5 MB; data and weights are blocked outright below.
       - id: check-added-large-files
         args: [--maxkb=5120]
       - id: detect-private-key
 
-  # Python and notebook code cells: the rules and layout in ruff.toml.
+  # Python: the rules and layout in ruff.toml.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.0
     hooks:
       - id: ruff-check
         args: [--fix]
-        types_or: [python, pyi, jupyter]
+        types_or: [python, pyi]
       - id: ruff-format
-        types_or: [python, pyi, jupyter]
+        types_or: [python, pyi]
 
   # Secrets: stops a commit that contains a key or password (.gitleaks.toml).
   - repo: https://github.com/gitleaks/gitleaks
@@ -47,4 +47,4 @@ repos:
         name: No model weights or data files
         language: fail
         entry: Model weights and data files are not published in this repository (see README.md)
-        files: \.(pt|pth|ckpt|safetensors|onnx|tflite|pb|keras|h5|hdf5|pkl|joblib|npz|npy|parquet|csv|edf|dat|hea|mat)$
+        files: \.(pt|pth|ckpt|safetensors|onnx|tflite|pb|keras|h5|hdf5|pkl|joblib|npz|npy|parquet|csv|edf|dat|hea|mat|xpt|zip)$

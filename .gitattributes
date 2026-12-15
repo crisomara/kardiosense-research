@@ -1,0 +1,7 @@
+# Check out text files with LF on every system, so the Kubernetes ConfigMap built from
+# k8s/base/*.json (and its generated name) does not depend on the operating system.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.pdf binary

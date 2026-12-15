@@ -1,16 +1,12 @@
 # KardioSense Python standard, the same rules as the other KardioSense
 # repositories. See CONTRIBUTING.md.
 #
-# The commit hooks apply it, with fixes, to every Python file and notebook
-# you commit, and CI checks the whole repository against it
-# (.github/workflows/ci.yml). Ruff only reads and rewrites the code cells of
-# a notebook; stored outputs are never changed.
+# The commit hooks apply it, with fixes, to every Python file you commit,
+# and CI checks the whole repository against it (.github/workflows/ci.yml).
 
-# Python 3.10, not 3.11: the core Docker image (pytorch/pytorch:2.2.0) runs
-# Python 3.10, so the code must not use newer syntax.
-target-version = "py310"
+# Python 3.11: the package requires it (pyproject.toml) and the Docker image runs it.
+target-version = "py311"
 line-length = 100
-extend-include = ["*.ipynb"]
 
 [lint]
 select = [
@@ -32,9 +28,6 @@ ignore = [
 [lint.per-file-ignores]
 # Tests: plain asserts, fixed test values, temporary paths and subprocesses.
 "tests/**" = ["S101", "S105", "S106", "S108", "S311", "S603", "S607"]
-# A notebook stops on a failed assert on purpose: each one checks a shape,
-# a split or a file before hours of training build on it.
-"*.ipynb" = ["S101"]
 
 [format]
 quote-style = "double"

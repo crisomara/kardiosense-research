@@ -1,0 +1,75 @@
+# One Job runs the whole pipeline (`kardiosense pipeline`). Every step resumes from what is already
+# on the volumes, so a retried pod continues instead of starting again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kardiosense-pipeline
+  labels:
+    app.kubernetes.io/name: kardiosense-research
+    app.kubernetes.io/component: pipeline
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kardiosense-research
+        app.kubernetes.io/component: pipeline
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pipeline
+          image: kardiosense-research
+          imagePullPolicy: IfNotPresent
+          args:
+            - pipeline
+            - --data=/data
+            - --out=/outputs
+            - --config=/etc/kardiosense/run4.json
+            - --lead-config=/etc/kardiosense/lead_configurations_run4.json
+            - --device=auto
+          env:
+            - name: KARDIOSENSE_CACHE_SPILL_DIR
+              value: /data/scratch
+          resources:
+            requests:
+              cpu: "4"
+              memory: 16Gi
+            limits:
+              memory: 32Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: outputs
+              mountPath: /outputs
+            - name: recipe
+              mountPath: /etc/kardiosense
+              readOnly: true
+            # DataLoader workers pass batches through shared memory; the container default is 64 MB.
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kardiosense-data
+        - name: outputs
+          persistentVolumeClaim:
+            claimName: kardiosense-outputs
+        - name: recipe
+          configMap:
+            name: kardiosense-recipe
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi

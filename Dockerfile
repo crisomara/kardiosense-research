@@ -1,43 +1,47 @@
-# Pinned environment for the core PyTorch-based pipeline: notebooks 01, 02,
-# 02b, 02d, 03, 04. Does NOT cover 05_export_tflite.ipynb, which needs
-# TensorFlow/ONNX and would conflict with this image's CUDA/cuDNN pairing --
-# see Dockerfile.tflite_export for that one instead.
+# KardioSense research image: the `kardiosense` command line and nothing else.
 #
-# Base image is pinned to an exact tag deliberately: this repo's original
-# Colab runs had no captured version pins (see REPRODUCING.md), so this is a
-# new, explicit baseline going forward, not a reconstruction of what any
-# individual notebook originally ran under. If this exact tag is ever pulled
-# from Docker Hub, substitute any recent pytorch/pytorch:<ver>-cudaXX.X-cudnnN-runtime
-# tag -- the pinning discipline matters more than this specific version.
-FROM pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+# CPU build (default, about 1 GB):
+#   docker build -t kardiosense-research:4.0.0 .
+# CUDA build (for training on an NVIDIA GPU; the host needs the NVIDIA container toolkit):
+#   docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu121 \
+#       -t kardiosense-research:4.0.0-cu121 .
+#
+# The CUDA runtime comes inside the PyTorch cu121 wheel, so both builds use the same Python base.
+# torch is pinned to 2.3.0, the version the package is tested with (pyproject.toml).
+# See DOCKER.md for volumes, shared memory and examples.
 
-WORKDIR /workspace
+ARG PYTHON_IMAGE=python:3.11.10-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+ARG TORCH_VERSION=2.3.0
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    KARDIOSENSE_CACHE_SPILL_DIR=/data/scratch
+
+# wget mirrors the PhysioNet Challenge 2021 folders (kardiosense fetch).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends wget ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Pinned in requirements.txt (bump deliberately, not silently), plus the
-# notebook tooling.
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir \
-    jupyter==1.0.0 \
-    nbconvert==7.16.4 \
-    papermill==2.6.0 \
-    -r /tmp/requirements.txt
+WORKDIR /opt/kardiosense
+COPY pyproject.toml README.md LICENSE NOTICE.md ./
+COPY src ./src
 
-COPY notebooks/ /workspace/notebooks/
+# torch first from the chosen index (CPU or CUDA), then the package with its exact pins.
+RUN pip install --no-cache-dir --index-url "${TORCH_INDEX_URL}" "torch==${TORCH_VERSION}" \
+    && pip install --no-cache-dir . \
+    && rm -rf /opt/kardiosense/build
 
-# These notebooks were authored for Colab and call google.colab.drive.mount()
-# / google.colab.auth() in their setup cells, which do not exist outside
-# Colab. Running them here requires either:
-#   (a) interactively editing that one setup cell to point at a local/mounted
-#       data directory (BASE_DIR is already overridable via the
-#       KARDIOSENSE_BASE_DIR env var -- see REPRODUCING.md), or
-#   (b) stripping the Colab-specific mount/auth cell before headless
-#       execution with nbconvert/papermill.
-# This image pins the environment; it does not rewrite the notebooks.
-ENV KARDIOSENSE_BASE_DIR=/workspace/data
+# Run as an unprivileged user. /data holds downloads and caches, /outputs the results.
+RUN useradd --create-home --uid 10001 kardiosense \
+    && mkdir -p /data /outputs \
+    && chown kardiosense:kardiosense /data /outputs
+USER 10001
+VOLUME ["/data", "/outputs"]
+WORKDIR /outputs
 
-EXPOSE 8888
-CMD ["jupyter", "notebook", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--allow-root"]
+ENTRYPOINT ["kardiosense"]
+CMD ["--help"]

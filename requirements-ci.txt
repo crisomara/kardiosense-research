@@ -1,6 +1,6 @@
-# Tooling for the CI checks only (see .github/workflows/ci.yml). The research
-# environment itself is requirements.txt / the Dockerfiles.
-nbformat==5.11.1
+# Tooling for the CI checks only (see .github/workflows/ci.yml). The package's own pins are in
+# pyproject.toml (repeated in requirements.txt).
 pytest==9.2.0
 pytest-cov==7.1.0
+pyyaml==6.0.3
 ruff==0.17.7

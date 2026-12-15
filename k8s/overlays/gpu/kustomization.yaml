@@ -1,0 +1,23 @@
+# Full run on one NVIDIA GPU: the CUDA image (built with
+# --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu121), nvidia.com/gpu: 1, and more
+# room on the data volume. The node needs the NVIDIA device plugin. Run 4 trained on one T4 in
+# about 6.5 hours for three seeds; downloads and cache builds come on top (see REPRODUCING.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: kardiosense-research
+    newTag: 4.0.0-cu121
+
+patches:
+  - path: job-gpu.yaml
+  - target:
+      kind: PersistentVolumeClaim
+      name: kardiosense-data
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 250Gi

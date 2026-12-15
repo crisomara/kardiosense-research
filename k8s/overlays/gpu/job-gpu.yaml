@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kardiosense-pipeline
+spec:
+  template:
+    spec:
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: pipeline
+          args:
+            - pipeline
+            - --data=/data
+            - --out=/outputs
+            - --config=/etc/kardiosense/run4.json
+            - --lead-config=/etc/kardiosense/lead_configurations_run4.json
+            - --device=cuda
+            - --num-workers=8
+          resources:
+            requests:
+              cpu: "8"
+              memory: 24Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 32Gi
+              nvidia.com/gpu: 1
+      volumes:
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Gi

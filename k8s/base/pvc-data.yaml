@@ -1,0 +1,12 @@
+# /data: downloads (about 60 GB), caches (about 56 GB), scratch (up to 12 GB), NHANES (185 MB).
+# The cluster's default storage class is used; set storageClassName if you need another one.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kardiosense-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 160Gi
