@@ -200,6 +200,7 @@ the last digit with Python 3.11.9, scikit-learn 1.6.1 and optuna 5.0.0. The comm
 | Split train / calibration / test (CRC32 hash of SEQN) | 10,419 / 2,165 / 2,196 |
 | Regularisation C (Optuna TPE, seed 42, 20 trials), cross-validated AUROC | 0.8973543284902247, 0.8201 |
 | Test AUROC (54 events) | 0.8111 |
+| Test AUROC of age alone, same people | 0.7967 |
 | Test Brier score, expected calibration error (10 bins) | 0.02325, 0.00876 |
 | Refer threshold (sensitivity 0.80 on the calibration split) | 0.01501663702011206 |
 | At that threshold on test | sensitivity 0.833 (45 of 54), specificity 0.710, PPV 0.067, NPV 0.994, 30.4 % flagged |

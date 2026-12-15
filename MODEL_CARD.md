@@ -119,6 +119,10 @@ Research only: to study a measured-input office risk model and to check the repo
 - **Population.** Fitted and tested on the US population surveyed by NHANES between 1999 and 2008.
   It has not been validated against outcomes in any African population. Its probabilities are
   calibrated to US cardiovascular deaths in that period.
+- **Small gain over age.** Age alone ranks the same test people almost as well: AUROC 0.797,
+  against 0.811 for the model. With 54 test events this difference is uncertain. At the refer
+  threshold about 15 people are flagged for each one who died of cardiovascular disease within 10
+  years.
 - **Peer baseline.** The relative risk here compares with an NHANES-fitted peer. A deployment that
   compares with another population's peer gets different relative risks, and decisions that
   depend on relative risk can change.
